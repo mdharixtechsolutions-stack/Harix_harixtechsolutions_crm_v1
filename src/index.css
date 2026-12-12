@@ -1,0 +1,308 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+body {
+  font-family: var(--font-sans);
+}
+
+/* Shared CRM table header treatment */
+#root table thead tr {
+  background-color: #fff7e8;
+  border-bottom: 1px solid #f4d29b;
+}
+
+#root table thead th {
+  background-color: transparent;
+  color: #102b59;
+  font-weight: 700;
+}
+
+/* Shared blue-and-orange CRM form and modal styling */
+#root .fixed.inset-0 > .bg-white,
+#root .fixed.inset-0 > section[role="dialog"],
+#root .fixed.inset-0 > section[role="alertdialog"] {
+  border: 1px solid #dbe4ef !important;
+  border-radius: 28px !important;
+  box-shadow: 0 24px 60px -20px rgb(15 35 70 / 35%) !important;
+}
+
+#root .fixed.inset-0 > .bg-white > div:first-child,
+#root .fixed.inset-0 > section[role="dialog"] > div:first-child,
+#root .fixed.inset-0 > section[role="alertdialog"] > div:first-child {
+  background: linear-gradient(110deg, #1768bc 0%, #1479bb 45%, #123b68 100%) !important;
+  color: #fff !important;
+  border-bottom: 2px solid #f39a0d !important;
+}
+
+#root .fixed.inset-0 > .bg-white > div:first-child h1,
+#root .fixed.inset-0 > .bg-white > div:first-child h2,
+#root .fixed.inset-0 > .bg-white > div:first-child h3,
+#root .fixed.inset-0 > section[role="dialog"] > div:first-child h1,
+#root .fixed.inset-0 > section[role="dialog"] > div:first-child h2,
+#root .fixed.inset-0 > section[role="dialog"] > div:first-child h3 {
+  color: #fff !important;
+}
+
+#root form label {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: #334155;
+  font-weight: 600;
+}
+
+#root form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#root form select,
+#root form textarea {
+  border-color: #cbd8e8;
+  border-radius: 12px;
+  background-color: #fff;
+  color: #1e293b;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+
+#root form input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+#root form select:focus,
+#root form textarea:focus {
+  border-color: #1768bc !important;
+  outline: none;
+  box-shadow: 0 0 0 3px rgb(23 104 188 / 12%);
+}
+
+#root .fixed.inset-0 form > div > span[class*="uppercase"],
+#root .fixed.inset-0 form > section > span[class*="uppercase"],
+#root .fixed.inset-0 form span[class*="uppercase"][class*="font-bold"] {
+  color: #1768bc !important;
+}
+
+#root .fixed.inset-0 form span[class*="uppercase"][class*="font-bold"] svg {
+  color: #f39a0d !important;
+}
+
+#root .fixed.inset-0 form button[type="submit"] {
+  border-color: #1768bc !important;
+  background-color: #1768bc !important;
+  color: #fff !important;
+}
+
+#root .fixed.inset-0 form button[type="submit"]:hover:not(:disabled) {
+  background-color: #12589f !important;
+}
+
+#root .fixed.inset-0 button[class*="bg-emerald-"],
+#root .fixed.inset-0 button[class*="bg-teal-"],
+#root .fixed.inset-0 button[class*="bg-green-"],
+#root .fixed.inset-0 button[class*="bg-indigo-"],
+#root .fixed.inset-0 button[class*="bg-purple-"] {
+  background-color: #1768bc !important;
+  background-image: none !important;
+  border-color: #1768bc !important;
+}
+
+#root .fixed.inset-0 button[class*="bg-emerald-"]:hover:not(:disabled),
+#root .fixed.inset-0 button[class*="bg-teal-"]:hover:not(:disabled),
+#root .fixed.inset-0 button[class*="bg-green-"]:hover:not(:disabled),
+#root .fixed.inset-0 button[class*="bg-indigo-"]:hover:not(:disabled),
+#root .fixed.inset-0 button[class*="bg-purple-"]:hover:not(:disabled) {
+  background-color: #12589f !important;
+}
+
+@keyframes search-enquiry-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.search-enquiry-results {
+  animation: search-enquiry-enter 220ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .search-enquiry-results {
+    animation: none;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 6mm;
+  }
+
+  html,
+  body {
+    font-size: 12px !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    print-color-adjust: exact !important;
+    -webkit-print-color-adjust: exact !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #root {
+    display: none !important;
+  }
+
+  .quotation-modal-shell {
+    position: static !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
+
+  .quotation-modal-content {
+    display: block !important;
+    width: auto !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .quotation-screen-header,
+  .quotation-screen-toolbar,
+  .quotation-no-print {
+    display: none !important;
+  }
+
+  #quotation-print-root,
+  #quotation-print-root * {
+    visibility: visible !important;
+  }
+
+  #quotation-print-root {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+
+  #quotation-print-root .quotation-paper {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    break-inside: auto;
+    zoom: 1;
+    font-size: 10px !important;
+    line-height: 1.2 !important;
+  }
+
+  #quotation-print-root img,
+  #quotation-print-root tr {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  #quotation-print-root .quotation-print-logo {
+    width: 20mm !important;
+    height: 20mm !important;
+    flex: 0 0 20mm !important;
+    padding: 1mm !important;
+    object-fit: contain !important;
+  }
+
+  #quotation-print-root .quotation-bank-details {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  body.staff-document-printing .staff-document-modal-shell {
+    position: static !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
+    backdrop-filter: none !important;
+  }
+
+  body.staff-document-printing .staff-document-modal-content {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+
+  body.staff-document-printing .staff-document-no-print {
+    display: none !important;
+  }
+
+  body.staff-document-printing .staff-offer-print-content {
+    display: block !important;
+  }
+
+  body.staff-document-printing .staff-document-scroll {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    background: #fff !important;
+  }
+
+  body.staff-document-printing .staff-document-print-root,
+  body.staff-document-printing .staff-document-print-root * {
+    visibility: visible !important;
+  }
+
+  body.staff-document-printing .staff-document-print-root {
+    display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    height: auto !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 8mm !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    font-size: 10pt !important;
+    line-height: 1.6 !important;
+  }
+
+  body.staff-document-printing .staff-document-print-root img {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+}

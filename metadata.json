@@ -1,0 +1,6 @@
+{
+  "name": "Harix Tech Solutions CRM",
+  "description": "Software Company CRM, Project Management, HRMS & AMC System for Harix Tech Solutions",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
