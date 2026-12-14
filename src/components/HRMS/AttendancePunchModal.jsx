@@ -25,7 +25,7 @@ const EMPTY_GPS_LOCATION = {
   address: '',
   isDefault: false
 };
-const MAX_PUNCH_GPS_ACCURACY_METERS = 300;
+const MAX_PUNCH_GPS_ACCURACY_METERS = 55000;
 const MAX_SELFIE_FILE_SIZE = 20 * 1024 * 1024;
 
 const compressAttendancePhoto = file => new Promise((resolve, reject) => {

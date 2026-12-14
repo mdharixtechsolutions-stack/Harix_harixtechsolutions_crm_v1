@@ -127,6 +127,39 @@ CREATE TABLE IF NOT EXISTS `leave_requests` (
   INDEX `idx_leave_status_applied` (`status`, `applied_on`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Approved short permissions used for hourly payroll deductions.
+CREATE TABLE IF NOT EXISTS `hrms_permission_logs` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `employee_id` VARCHAR(64) NOT NULL,
+  `permission_date` DATE NOT NULL,
+  `hours` DECIMAL(4,2) NOT NULL,
+  `reason` VARCHAR(500) NOT NULL,
+  `recorded_by` VARCHAR(64) DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX `idx_permission_employee_date` (`employee_id`, `permission_date`),
+  CONSTRAINT `fk_permission_employee` FOREIGN KEY (`employee_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Saved monthly payroll calculation snapshots; recalculable until payroll is paid.
+CREATE TABLE IF NOT EXISTS `hrms_payroll_runs` (
+  `id` VARCHAR(64) NOT NULL PRIMARY KEY,
+  `employee_id` VARCHAR(64) NOT NULL,
+  `payroll_month` TINYINT UNSIGNED NOT NULL,
+  `payroll_year` SMALLINT UNSIGNED NOT NULL,
+  `basic_salary` DECIMAL(12,2) NOT NULL,
+  `payable_days` DECIMAL(5,2) NOT NULL,
+  `permission_hours` DECIMAL(6,2) NOT NULL DEFAULT 0,
+  `permission_deduction` DECIMAL(12,2) NOT NULL DEFAULT 0,
+  `net_salary` DECIMAL(12,2) NOT NULL,
+  `calculation_data` JSON NOT NULL,
+  `saved_by` VARCHAR(64) DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY `uq_payroll_employee_period` (`employee_id`, `payroll_year`, `payroll_month`),
+  INDEX `idx_payroll_period` (`payroll_year`, `payroll_month`),
+  CONSTRAINT `fk_payroll_employee` FOREIGN KEY (`employee_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 2. BIOMETRIC & GEO-SELFIE ATTENDANCE RECORDS
 CREATE TABLE IF NOT EXISTS `attendance` (
   `id` VARCHAR(64) NOT NULL PRIMARY KEY,

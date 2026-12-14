@@ -124,8 +124,26 @@ body {
   animation: search-enquiry-enter 220ms ease-out both;
 }
 
+@keyframes app-screen-enter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 5px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.app-screen-transition {
+  /* Do not retain the keyframe transform: it would trap fixed-position modals
+     inside the screen wrapper and clip them below the app header. */
+  animation: app-screen-enter 160ms ease-out;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .search-enquiry-results {
+  .search-enquiry-results,
+  .app-screen-transition {
     animation: none;
   }
 }

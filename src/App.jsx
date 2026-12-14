@@ -148,6 +148,7 @@ const AppContent = () => {
               <ChevronRight className="h-3.5 w-3.5" />
             </button>
           )}
+          <div key={`${activeTab}:${activeSubTab || ''}`} className="app-screen-transition">
           {/* 1. Dashboard */}
           {activeTab === 'dashboard' && canAccessScreen(currentUser, 'dashboard') && (
             <Dashboard 
@@ -196,6 +197,7 @@ const AppContent = () => {
           {/* Optional Legacy Views Fallback */}
           {activeTab === 'sales' && <SalesView />}
           {activeTab === 'followups' && <FollowUpsView />}
+          </div>
         </main>
       </div>
 

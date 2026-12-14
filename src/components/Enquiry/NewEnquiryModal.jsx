@@ -119,8 +119,8 @@ export const NewEnquiryModal = ({ isOpen, onClose, onMakeClient }) => {
   return (
     <>
       {isOpen && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-200">
-          <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-3 backdrop-blur-xs animate-in fade-in duration-200 sm:p-4">
+          <div className="flex max-h-[calc(100dvh-1.5rem)] min-h-0 w-full max-w-2xl flex-col overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)]">
             <div className="relative bg-gradient-to-r from-[#1768bc] via-[#1479bb] to-[#123b68] border-b-2 border-[#f39a0d] text-white px-6 py-4 flex items-center justify-between">
               <div className="flex items-center space-x-2">
                 <PlusCircle className="w-5 h-5 text-[#ffc15a]" />
@@ -137,7 +137,7 @@ export const NewEnquiryModal = ({ isOpen, onClose, onMakeClient }) => {
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto space-y-4 text-xs">
+            <form onSubmit={handleSubmit} className="min-h-0 flex-1 overflow-y-auto p-6 text-xs space-y-4">
               {/* Section 1: Client & Contact Info */}
               <div>
                 <span className="text-[11px] font-bold text-[#1768bc] uppercase tracking-wider flex items-center space-x-1 mb-2">

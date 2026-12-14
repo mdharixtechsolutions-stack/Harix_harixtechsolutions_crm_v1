@@ -141,11 +141,11 @@ export const WhatsAppMessageModal = ({
               <div className="flex items-center space-x-2">
                 <h2 className="font-bold text-base sm:text-lg">WhatsApp Cloud API & Direct Dispatch</h2>
                 <span className="bg-emerald-400/30 text-emerald-100 text-[10px] font-bold px-2 py-0.5 rounded-full border border-emerald-300/30">
-                  Meta Verified
+                  Backend Not Connected
                 </span>
               </div>
               <p className="text-xs text-emerald-100/90 mt-0.5">
-                Send official follow-ups, quotation links, and payment reminders with 1-click
+                Use WhatsApp Web, or connect a server-side Cloud API before sending from CRM
               </p>
             </div>
           </div>
@@ -182,8 +182,8 @@ export const WhatsAppMessageModal = ({
               </div>
             </div>
 
-            <div className="flex items-center space-x-1.5 bg-emerald-50 text-emerald-800 px-3 py-1 rounded-xl border border-emerald-200 text-[11px] font-semibold">
-              <span>WhatsApp Cloud Active</span>
+            <div className="flex items-center space-x-1.5 bg-amber-50 text-amber-800 px-3 py-1 rounded-xl border border-amber-200 text-[11px] font-semibold">
+              <span>Cloud API Not Connected</span>
             </div>
           </div>
 
@@ -254,8 +254,8 @@ export const WhatsAppMessageModal = ({
         {/* Modal Footer Actions */}
         <div className="bg-slate-50 border-t border-slate-200 p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="text-[11px] text-slate-500 flex items-center space-x-1.5 w-full sm:w-auto">
-            <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-            <span>Meta Graph API v21.0 Active</span>
+            <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+            <span>Cloud API backend is not configured</span>
           </div>
 
           <div className="flex items-center space-x-2 w-full sm:w-auto justify-end">
@@ -282,12 +282,12 @@ export const WhatsAppMessageModal = ({
             <button
               type="button"
               onClick={handleSendCloudAPI}
-              disabled={isSendingCloud}
+              disabled
               className="px-4 py-2 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-bold text-xs rounded-xl shadow-md transition flex items-center space-x-1.5 active:scale-95 disabled:opacity-50"
-              title="Dispatch via Meta Cloud API and log interaction history"
+              title="A server-side Meta Cloud API integration is required"
             >
               <Send className="w-3.5 h-3.5" />
-              <span>{isSendingCloud ? 'Dispatching...' : 'Send Cloud API'}</span>
+              <span>Cloud API Unavailable</span>
             </button>
           </div>
         </div>

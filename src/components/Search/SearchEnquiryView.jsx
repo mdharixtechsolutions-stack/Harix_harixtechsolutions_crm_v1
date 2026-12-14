@@ -29,15 +29,18 @@ import {
   DollarSign,
   MoreVertical,
   Trash2,
+  Upload,
+  Download,
 } from 'lucide-react';
 import { EnquiryDetailModal } from '../Enquiry/EnquiryDetailModal';
 import { EditEnquiryModal } from '../Enquiry/EditEnquiryModal';
 import { QuotationPDFModal } from '../Quotation/QuotationPDFModal';
 import { WhatsAppMessageModal } from '../WhatsApp/WhatsAppMessageModal';
 import { exportToExcel } from '../../utils/exportUtils';
+import * as XLSX from 'xlsx';
 
 export const SearchEnquiryView = ({ onMakeClient }) => {
-  const { enquiries = [], deleteEnquiry, showToast } = useApp();
+  const { enquiries = [], addEnquiry, deleteEnquiry, showToast } = useApp();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [dateFrom, setDateFrom] = useState('');
@@ -48,8 +51,10 @@ export const SearchEnquiryView = ({ onMakeClient }) => {
   const [selectedEnquiryForEdit, setSelectedEnquiryForEdit] = useState(null);
   const [selectedEnquiryForQuote, setSelectedEnquiryForQuote] = useState(null);
   const [selectedEnquiryForWhatsApp, setSelectedEnquiryForWhatsApp] = useState(null);
+  const [isImporting, setIsImporting] = useState(false);
 
   const inputRef = useRef(null);
+  const importInputRef = useRef(null);
 
   // Auto-focus input on mount
   useEffect(() => {
@@ -122,10 +127,110 @@ export const SearchEnquiryView = ({ onMakeClient }) => {
       'Email': enquiry.email || '',
       'Product': enquiry.projectName || enquiry.interestedProduct || '',
       'Quote Amount': enquiry.quoteAmount || enquiry.quotationValue || enquiry.budget || '',
+      'Next Follow-Up Date': enquiry.nextFollowUpDate || '',
       'Status': enquiry.status || 'New',
       'Source': enquiry.source || '',
       'Assigned To': enquiry.assignedToName || enquiry.assignedTo || ''
     })), 'Search_Enquiries');
+  };
+
+  const handleDownloadImportTemplate = () => {
+    const headers = [
+      'Enquiry ID', 'Date', 'Company', 'Contact Person', 'Phone', 'Email', 'Product',
+      'Quote Amount', 'Status', 'Source', 'Assigned To', 'State', 'District', 'Area',
+      'Next Follow-Up Date', 'Notes'
+    ];
+    const worksheet = XLSX.utils.aoa_to_sheet([headers]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Enquiries');
+    XLSX.writeFile(workbook, 'Harix_Enquiry_Import_Template.xlsx');
+  };
+
+  const handleImportEnquiries = async event => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setIsImporting(true);
+    try {
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: 'array', cellDates: true });
+      const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+      if (!firstSheet) throw new Error('The selected file has no worksheet.');
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { defval: '', raw: false });
+      if (rows.length > 500) throw new Error('Import up to 500 enquiries at a time.');
+
+      const normalizeHeader = value => String(value || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const existingEnquiryNos = new Set(safeEnquiries.map(item => String(item.enquiryNo || '').trim().toLowerCase()).filter(Boolean));
+      const importedEnquiryNos = new Set();
+      let imported = 0;
+      let skipped = 0;
+      for (const row of rows) {
+        const values = Object.fromEntries(Object.entries(row).map(([key, value]) => [normalizeHeader(key), value]));
+        const getValue = (...keys) => {
+          for (const key of keys) {
+            const value = values[normalizeHeader(key)];
+            if (value !== undefined && String(value).trim()) return String(value).trim();
+          }
+          return '';
+        };
+        const companyName = getValue('Company', 'Company Name', 'Client', 'Organization');
+        const customerName = getValue('Contact Person', 'Customer Name', 'Contact Name', 'Name');
+        const phone = getValue('Phone', 'Mobile', 'Mobile Number', 'Phone Number');
+        const enquiryNo = getValue('Enquiry ID', 'Enquiry No', 'Enquiry Number');
+        if (!companyName || !customerName || !phone) {
+          skipped += 1;
+          continue;
+        }
+        const normalizedEnquiryNo = enquiryNo.toLowerCase();
+        if (normalizedEnquiryNo && (existingEnquiryNos.has(normalizedEnquiryNo) || importedEnquiryNos.has(normalizedEnquiryNo))) {
+          skipped += 1;
+          continue;
+        }
+        const dateValue = getValue('Date', 'Enquiry Date');
+        const dateMatch = dateValue.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/);
+        const normalizedDate = /^\d{4}-\d{2}-\d{2}$/.test(dateValue)
+          ? dateValue
+          : dateMatch
+            ? `${dateMatch[3]}-${dateMatch[2].padStart(2, '0')}-${dateMatch[1].padStart(2, '0')}`
+            : '';
+        const quoteAmountText = getValue('Quote Amount', 'Quotation Value', 'Budget').replace(/[^\d.-]/g, '');
+        const quoteAmount = Number(quoteAmountText) || 0;
+        const result = await addEnquiry({
+          enquiryNo,
+          date: normalizedDate,
+          companyName,
+          customerName,
+          phone,
+          email: getValue('Email', 'Email Address'),
+          projectName: getValue('Product', 'Project Name', 'Interested Product'),
+          interestedProduct: getValue('Product', 'Project Name', 'Interested Product'),
+          quotationValue: quoteAmount,
+          budget: quoteAmount,
+          status: getValue('Status') || 'New',
+          leadSource: getValue('Source', 'Lead Source') || 'Direct Website',
+          assignedToName: getValue('Assigned To', 'Assigned To Name'),
+          state: getValue('State'),
+          district: getValue('District', 'City'),
+          area: getValue('Area', 'Locality'),
+          nextFollowUpDate: getValue('Next Follow-Up Date', 'Next Follow Up Date'),
+          notes: getValue('Notes', 'Remarks')
+        });
+        if (result) {
+          imported += 1;
+          if (normalizedEnquiryNo) importedEnquiryNos.add(normalizedEnquiryNo);
+        } else {
+          skipped += 1;
+        }
+      }
+      showToast?.({
+        title: imported ? 'Enquiry import complete' : 'No enquiries imported',
+        message: `${imported} imported${skipped ? `, ${skipped} skipped (missing required fields, duplicate IDs, or save errors)` : ''}.`,
+        type: imported ? 'success' : 'warning'
+      });
+    } catch (error) {
+      showToast?.({ title: 'Import failed', message: error?.message || 'Choose a valid Excel or CSV file and try again.', type: 'error' });
+    } finally {
+      setIsImporting(false);
+      event.target.value = '';
+    }
   };
 
   const handleQuoteClick = (enquiry) => {
@@ -169,6 +274,13 @@ export const SearchEnquiryView = ({ onMakeClient }) => {
             <button type="button" onClick={handleExportEnquiries} title={hasActiveFilters ? 'Export matching enquiries' : 'Export all enquiries'} className="inline-flex items-center gap-1.5 rounded-lg border border-orange-200 bg-orange-50 px-2.5 py-1.5 font-semibold text-orange-700 transition hover:bg-orange-100">
               <FileText className="h-3.5 w-3.5" /> Export to Excel
             </button>
+            <button type="button" onClick={handleDownloadImportTemplate} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-semibold text-slate-600 transition hover:bg-slate-50">
+              <Download className="h-3.5 w-3.5" /> Template
+            </button>
+            <button type="button" onClick={() => importInputRef.current?.click()} disabled={isImporting} className="inline-flex items-center gap-1.5 rounded-lg border border-blue-600 bg-blue-600 px-2.5 py-1.5 font-semibold text-white transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-60">
+              <Upload className="h-3.5 w-3.5" /> {isImporting ? 'Importing…' : 'Import Excel / CSV'}
+            </button>
+            <input ref={importInputRef} type="file" accept=".xlsx,.xls,.csv" onChange={handleImportEnquiries} className="hidden" aria-label="Import enquiries from Excel or CSV" />
           </div>
         </div>
 
@@ -393,7 +505,7 @@ export const SearchEnquiryView = ({ onMakeClient }) => {
             /* TABLE VIEW */
             <div className="min-w-0 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
               <div className="w-full overflow-x-auto overscroll-x-contain">
-                <table className="w-full min-w-[1120px] text-left text-xs">
+                <table className="w-full min-w-[1240px] text-left text-xs">
                   <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200 uppercase tracking-wider text-[11px]">
                     <tr>
                       <th className="py-3 px-4">ENQ ID</th>
@@ -403,6 +515,7 @@ export const SearchEnquiryView = ({ onMakeClient }) => {
                       <th className="py-3 px-4">Mobile Number</th>
                       <th className="py-3 px-4">Interested Product</th>
                       <th className="py-3 px-4">Quote (₹)</th>
+                      <th className="py-3 px-4 whitespace-nowrap">Next Follow-Up</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4 text-right">Actions</th>
                     </tr>
@@ -430,6 +543,9 @@ export const SearchEnquiryView = ({ onMakeClient }) => {
                         </td>
                         <td className="py-3 px-4 font-mono font-semibold text-emerald-600">
                           {enq.quoteAmount ? `₹${Number(enq.quoteAmount).toLocaleString('en-IN')}` : '-'}
+                        </td>
+                        <td className="py-3 px-4 whitespace-nowrap font-mono text-slate-600">
+                          {String(enq.nextFollowUpDate || '-').slice(0, 10)}
                         </td>
                         <td className="py-3 px-4">
                           <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${

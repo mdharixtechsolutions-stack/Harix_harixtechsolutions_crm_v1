@@ -55,6 +55,10 @@ const validateEmployee = (data, creating = true) => {
   if (username.length > 64) return 'Username must be 64 characters or fewer.';
   if (creating && !String(data.password || '')) return 'Password is required for a new employee login.';
   if (data.password && String(data.password).length < 8) return 'Password must be at least 8 characters.';
+  if (creating && (!Number.isFinite(Number(data.basicSalary ?? data.salary)) || Number(data.basicSalary ?? data.salary) <= 0)) return 'Monthly basic salary must be greater than zero.';
+  for (const field of ['basicSalary', 'salary', 'incentives', 'deductions']) {
+    if (data[field] !== undefined && (!Number.isFinite(Number(data[field])) || Number(data[field]) < 0)) return `${field} must be a valid non-negative amount.`;
+  }
   return null;
 };
 

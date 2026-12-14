@@ -277,7 +277,7 @@ export const ReportsView = () => {
       const inProgress = empTasks.filter(t => t.status === 'In Progress').length;
       const pending = empTasks.filter(t => t.status === 'Open' || t.status === 'Delayed').length;
       const total = empTasks.length;
-      const rate = total > 0 ? Math.round((completed / total) * 100) : 100;
+      const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
       return {
         empId: emp.empCode || emp.employeeId || emp.id,
         name: emp.name,
@@ -316,22 +316,17 @@ export const ReportsView = () => {
   // Sub-report 3: Staff Login / Attendance Audit
   const staffAttendanceAudit = useMemo(() => {
     return safeEmployees.map(emp => {
-      const att = safeAttendance.find(a => (a.employeeName === emp.name || a.employeeId === emp.id) && (a.date === dailyReportDate)) || {
-        date: dailyReportDate,
-        clockIn: emp.dailyLoginTime || '09:15 AM',
-        clockOut: emp.dailyLogoutTime || 'In Office (Active)',
-        status: 'Present'
-      };
+      const att = safeAttendance.find(a => (a.employeeName === emp.name || a.employeeId === emp.id) && (a.date === dailyReportDate));
 
       return {
         empId: emp.empCode || emp.employeeId || emp.id,
         name: emp.name,
         designation: emp.designation,
-        allowedWindow: `${emp.loginFromTime || '09:00 AM'} - ${emp.loginToTime || '07:00 PM'}`,
-        clockIn: att.clockIn,
-        clockOut: att.clockOut,
-        status: att.status || 'Present',
-        auditStatus: att.clockIn?.startsWith('09:') || att.clockIn?.startsWith('08:') ? 'On Time' : 'Permitted Shift'
+        allowedWindow: `${emp.loginFromTime || 'Not set'} - ${emp.loginToTime || 'Not set'}`,
+        clockIn: att?.clockIn || '—',
+        clockOut: att?.clockOut || '—',
+        status: att?.status || 'No Record',
+        auditStatus: !att ? 'No Record' : (att.status === 'Late' || att.isLate ? 'Late' : 'Recorded')
       };
     }).filter(metric => matchesReportSearch(metric.empId, metric.name, metric.designation, metric.auditStatus, metric.status));
   }, [safeEmployees, safeAttendance, dailyReportDate, reportSearchTerm]);
@@ -432,11 +427,11 @@ export const ReportsView = () => {
           </div>
           <div>
             <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">
-              ₹{(safeInvoices.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0) || 575000).toLocaleString('en-IN')}
+              ₹{safeInvoices.reduce((s, i) => s + (Number(i.totalAmount) || 0), 0).toLocaleString('en-IN')}
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
               <span>Billed Invoices:</span>
-              <span className="font-bold text-[#101828]">{(safeInvoices.length || 3)} Invoices Issued</span>
+              <span className="font-bold text-[#101828]">{safeInvoices.length} Invoices Issued</span>
             </div>
           </div>
         </div>
@@ -451,7 +446,7 @@ export const ReportsView = () => {
           </div>
           <div>
             <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">
-              {conversionRate || 40}%
+              {conversionRate}%
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
               <span>Conversion Ratio:</span>
@@ -470,7 +465,7 @@ export const ReportsView = () => {
           </div>
           <div>
             <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">
-              ₹{(safeVouchers.filter(v => v.voucherType === 'Receipt').reduce((s, v) => s + (Number(v.amount) || 0), 0) || 285000).toLocaleString('en-IN')}
+              ₹{safeVouchers.filter(v => v.voucherType === 'Receipt').reduce((s, v) => s + (Number(v.amount) || 0), 0).toLocaleString('en-IN')}
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
               <span>Receipt Vouchers:</span>

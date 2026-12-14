@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppContext';
 import { 
   Settings as SettingsIcon, 
@@ -32,17 +32,33 @@ import defaultCompanyLogo from '../../assets/logo.jpeg';
 export const Settings = () => {
   const { 
     settings = {}, 
-    updateSettings, 
-    resetData, 
+    saveSettings,
+    appDataLoadedForUser,
+    appDataLoadErrorForUser,
+    currentUser,
     showToast, 
     addInboundMetaLead, 
-    sendWhatsAppCloudMessage,
     activeSubTab,
     enquiries = [],
     customers = [],
     tasks = [],
     employees = [],
-    vouchers = []
+    vouchers = [],
+    attendance = [],
+    ledgers = [],
+    invoices = [],
+    receipts = [],
+    quotations = [],
+    followUps = [],
+    amcContracts = [],
+    productMasters = [],
+    products = [],
+    leaveRequests = [],
+    softwareTypes = [],
+    softwareGroups = [],
+    leadSources = [],
+    industries = [],
+    departments = []
   } = useApp();
 
   const [formData, setFormData] = useState({
@@ -53,46 +69,44 @@ export const Settings = () => {
     phone: settings?.phone || '+91 98400 12345',
     email: settings?.email || 'contact@harixtech.com',
     website: settings?.website || 'https://harixtech.com',
-    gstin: settings?.gstin || '33AABCH1234F1Z5',
+    gstin: settings?.gstin || '',
     state: settings?.state || 'Tamil Nadu',
     stateCode: settings?.stateCode || '33',
-    bankName: settings?.bankName || 'HDFC Bank Ltd',
-    accountName: settings?.accountName || 'Harix Tech Solutions Private Limited',
-    accountNumber: settings?.accountNumber || settings?.accountNo || '50200088991122',
-    ifscCode: settings?.ifscCode || 'HDFC0001234',
-    branch: settings?.branch || 'OMR IT Corridor Branch, Chennai',
-    upiId: settings?.upiId || 'harixtech@hdfcbank',
+    bankName: settings?.bankName || '',
+    accountName: settings?.accountName || '',
+    accountNumber: settings?.accountNumber || settings?.accountNo || '',
+    ifscCode: settings?.ifscCode || '',
+    branch: settings?.branch || '',
+    upiId: settings?.upiId || '',
     quotationTerms: settings?.quotationTerms || `1. Commercial Validity: This proposal is valid for 30 calendar days from the date of issuance.
 2. Payment Milestone Schedule: 40% Advance on PO signoff, 40% upon UAT milestone delivery, 20% on final Go-Live deployment.
 3. Annual Maintenance Contract (AMC): 1st Year Platinum AMC complimentary with 24x7 SLA support, emergency patch updates, and automated cloud backup.
 4. Server & Infrastructure: Cloud hosting on high-performance isolated VPC; client responsible for external third-party SMS/WhatsApp gateway charges.
 5. Intellectual Property: Source code and bespoke configuration will be licensed to the client upon full milestone settlement.`,
-    invoiceTerms: settings?.invoiceTerms || `1. Payment Due: Remittance due within 15 calendar days from the invoice date.
-2. Mode of Payment: Direct NEFT / RTGS transfer or corporate IMPS / UPI to our official company HDFC Bank account.
-3. Bank Remittance Details:
-   - Account Name: Harix Tech Solutions Private Limited
-   - Bank Name: HDFC Bank Ltd
-   - Current Account No: 50200088991122
-   - IFSC Code: HDFC0001234 (Branch: OMR IT Corridor, Chennai)
-   - Corporate UPI ID: harixtech@hdfcbank
-4. Statutory Note: Subject to Chennai jurisdiction. 18% p.a. interest applicable on dues past 30 days.`,
+    invoiceTerms: settings?.invoiceTerms || `1. Payment due within 15 calendar days from the invoice date.
+2. Payment method and bank details will be shown after company payment settings are configured.
+3. Applicable statutory terms are subject to the signed agreement and relevant law.`,
     // Meta & WhatsApp Cloud API Configurations
-    whatsappAccessToken: settings?.whatsappAccessToken || 'EAAOx_sample_meta_cloud_api_token_secure_waba_2026',
-    whatsappPhoneNumberId: settings?.whatsappPhoneNumberId || '109840123456789',
-    whatsappBusinessAccountId: settings?.whatsappBusinessAccountId || '784012345678901',
-    whatsappSenderNumber: settings?.whatsappSenderNumber || '+91 98400 12345',
-    metaWebhookVerifyToken: settings?.metaWebhookVerifyToken || 'harix_crm_meta_leadgen_secure_2026',
-    metaWebhookUrl: settings?.metaWebhookUrl || 'https://harixtech.com/api/meta-webhook',
-    metaAppId: settings?.metaAppId || '4597873111502',
-    metaPageId: settings?.metaPageId || '108401234567',
+    whatsappAccessToken: settings?.whatsappAccessToken || '',
+    whatsappPhoneNumberId: settings?.whatsappPhoneNumberId || '',
+    whatsappBusinessAccountId: settings?.whatsappBusinessAccountId || '',
+    whatsappSenderNumber: settings?.whatsappSenderNumber || '',
+    metaWebhookVerifyToken: settings?.metaWebhookVerifyToken || '',
+    metaWebhookUrl: settings?.metaWebhookUrl || '',
+    metaAppId: settings?.metaAppId || '',
+    metaPageId: settings?.metaPageId || '',
     metaAutoSyncLeads: settings?.metaAutoSyncLeads !== false
   });
 
   const [savedSuccess, setSavedSuccess] = useState(false);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [testLeadLoading, setTestLeadLoading] = useState(false);
-  const [testPhone, setTestPhone] = useState('+91 98401 23456');
   const companyLogoInputRef = useRef(null);
+
+  useEffect(() => {
+    if (!currentUser?.id || appDataLoadedForUser !== currentUser.id) return;
+    setFormData(previous => ({ ...previous, ...settings }));
+  }, [settings, currentUser?.id, appDataLoadedForUser]);
 
   const handleCompanyLogoUpload = (event) => {
     const file = event.target.files?.[0];
@@ -139,17 +153,22 @@ export const Settings = () => {
                          (activeSubTab === 'settings-whatsapp') ? 'whatsapp' :
                          (activeSubTab === 'settings-backup') ? 'backup' : 'profile';
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    updateSettings({
+    setSavedSuccess(false);
+    const result = await saveSettings({
       ...formData,
       accountNo: formData.accountNumber
     });
+    if (!result?.success) {
+      showToast?.({ title: 'Settings were not saved', message: result?.message || 'Database save failed. Please try again.', type: 'error' });
+      return;
+    }
     setSavedSuccess(true);
     if (showToast) {
       showToast({
         title: 'Organization Settings Updated',
-        message: 'Configuration and system parameters saved successfully.',
+        message: 'Settings saved to the database successfully.',
         type: 'success'
       });
     }
@@ -181,32 +200,33 @@ export const Settings = () => {
     setTimeout(() => setCopiedWebhook(false), 2000);
   };
 
-  const handleTestWhatsAppDispatch = () => {
-    if (!testPhone) {
-      alert('Please enter a test mobile phone number.');
-      return;
-    }
-    sendWhatsAppCloudMessage({
-      to: testPhone,
-      message: `Hello from Harix Tech Solutions! 👋 This is a test WhatsApp Cloud API verification message dispatched at ${new Date().toLocaleTimeString()}. Meta Webhook status is Active & Verified.`,
-      templateName: 'System Diagnostic Test',
-      contactName: 'Test Recipient',
-      companyName: formData.companyName
-    });
-  };
-
   const handleDownloadBackupJSON = () => {
     const backupData = {
       backupDate: new Date().toISOString(),
       version: '2026.1.0',
       company: formData.companyName,
       data: {
-        settings: formData,
+        settings: Object.fromEntries(Object.entries(settings).filter(([key]) => !/token|verify|secret|password/i.test(key))),
         enquiries,
         customers,
         tasks,
         employees,
-        vouchers
+        vouchers,
+        attendance,
+        ledgers,
+        invoices,
+        receipts,
+        quotations,
+        followUps,
+        amcContracts,
+        productMasters,
+        products,
+        leaveRequests,
+        softwareTypes,
+        softwareGroups,
+        leadSources,
+        industries,
+        departments
       }
     };
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
@@ -236,10 +256,10 @@ export const Settings = () => {
           </h1>
           <p className="text-xs text-slate-500">
             {currentSection === 'profile' && 'Configure official corporate identity, addresses, and print header details'}
-            {currentSection === 'taxation' && 'Manage GSTIN statutory details and official HDFC Bank settlement accounts'}
+            {currentSection === 'taxation' && 'Manage GSTIN statutory details and configured company settlement accounts'}
             {currentSection === 'terms' && 'Dynamic commercial clauses and remittance instructions for PDF proposals and invoices'}
-            {currentSection === 'whatsapp' && 'Manage Meta Business Cloud API access tokens, phone numbers, and webhook sync'}
-            {currentSection === 'backup' && 'Enterprise JSON data exports, storage health, and database reset tools'}
+            {currentSection === 'whatsapp' && 'Configure Meta integration details. Message delivery requires a backend integration.'}
+            {currentSection === 'backup' && 'Export saved application records and view database loading status'}
           </p>
         </div>
         {savedSuccess && (
@@ -627,25 +647,18 @@ export const Settings = () => {
             {/* Test WhatsApp Dispatch */}
             <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
               <div className="w-full sm:w-auto">
-                <h4 className="font-bold text-slate-800 text-xs">Test Live WhatsApp Cloud Message</h4>
-                <p className="text-[11px] text-slate-500">Send an instant HSM template or diagnostic message via Meta Cloud API</p>
+                <h4 className="font-bold text-slate-800 text-xs">WhatsApp Cloud Message</h4>
+                <p className="text-[11px] text-slate-500">Server-side Meta Cloud API delivery is not configured, so live tests are unavailable.</p>
               </div>
 
               <div className="flex items-center space-x-2 w-full sm:w-auto">
-                <input
-                  type="text"
-                  value={testPhone}
-                  onChange={(e) => setTestPhone(e.target.value)}
-                  placeholder="+91 98401 23456"
-                  className="px-3 py-1.5 rounded-xl border border-slate-300 outline-none text-xs font-mono w-40"
-                />
                 <button
                   type="button"
-                  onClick={handleTestWhatsAppDispatch}
-                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 transition"
+                  disabled
+                  className="px-3 py-1.5 bg-slate-300 text-white font-bold rounded-xl text-xs flex items-center space-x-1.5 cursor-not-allowed"
                 >
                   <Send className="w-3.5 h-3.5" />
-                  <span>Send Test HSM</span>
+                  <span>Not Connected</span>
                 </button>
               </div>
             </div>
@@ -668,25 +681,25 @@ export const Settings = () => {
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                 <div className="text-[11px] uppercase font-bold text-slate-400">Total CRM Records</div>
-                <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">{enquiries.length + customers.length + tasks.length + vouchers.length}</div>
-                <div className="text-[11px] text-slate-500 mt-0.5">Enquiries, Clients, Tasks & Vouchers</div>
+                <div className="text-2xl font-bold text-slate-900 mt-1 font-mono">{enquiries.length + customers.length + tasks.length + vouchers.length + employees.length + attendance.length + ledgers.length + invoices.length + receipts.length + quotations.length + followUps.length + amcContracts.length + productMasters.length + products.length}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">Loaded CRM, HRMS, Accounting & Catalog records</div>
               </div>
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                 <div className="text-[11px] uppercase font-bold text-slate-400">System State Health</div>
-                <div className="text-2xl font-bold text-emerald-600 mt-1 font-mono">100% Ready</div>
-                <div className="text-[11px] text-emerald-700 mt-0.5">Zero Schema Conflicts</div>
+                <div className={`text-2xl font-bold mt-1 font-mono ${appDataLoadedForUser === currentUser?.id ? 'text-emerald-600' : 'text-amber-600'}`}>{appDataLoadedForUser === currentUser?.id ? 'Connected' : appDataLoadErrorForUser === currentUser?.id ? 'Load failed' : 'Loading'}</div>
+                <div className="text-[11px] text-slate-500 mt-0.5">{appDataLoadErrorForUser === currentUser?.id ? 'Database data could not be loaded' : 'Database hydration status'}</div>
               </div>
               <div className="bg-slate-50 p-4 rounded-2xl border border-slate-200">
                 <div className="text-[11px] uppercase font-bold text-slate-400">Database Engine</div>
-                <div className="text-2xl font-bold text-blue-600 mt-1 font-mono">MySQL 8.0</div>
-                <div className="text-[11px] text-blue-700 mt-0.5">Pool: 10 connections</div>
+                <div className="text-2xl font-bold text-blue-600 mt-1 font-mono">MySQL API</div>
+                <div className="text-[11px] text-blue-700 mt-0.5">Version and pool status not exposed</div>
               </div>
             </div>
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 bg-blue-50/50 p-4 rounded-2xl border border-blue-100">
               <div>
                 <h3 className="font-bold text-slate-900 text-xs">Export Full JSON System Backup</h3>
-                <p className="text-[11px] text-slate-500">Download a complete structured snapshot of all CRM, Client, Task, HRMS, and Accounting tables</p>
+                <p className="text-[11px] text-slate-500">Export records currently loaded in this application. API-only records and passwords are excluded.</p>
               </div>
               <button
                 type="button"
@@ -700,21 +713,16 @@ export const Settings = () => {
 
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 bg-rose-50/50 p-4 rounded-2xl border border-rose-100">
               <div>
-                <h3 className="font-bold text-rose-900 text-xs">Restore Default Demonstration Seed Data</h3>
-                <p className="text-[11px] text-rose-600">Reverts all CRM, Customer, Ledger, and Attendance records to the clean reference state</p>
+                <h3 className="font-bold text-slate-900 text-xs">Full Database Restore</h3>
+                <p className="text-[11px] text-slate-600">Restore is unavailable because the server does not provide a full database reset endpoint.</p>
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  if (confirm('Reset entire system database to default demonstration seed data?')) {
-                    resetData();
-                    alert('Database restored to defaults!');
-                  }
-                }}
-                className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl text-xs shadow-md transition flex items-center space-x-2 whitespace-nowrap"
+                disabled
+                className="px-4 py-2 bg-slate-300 text-white font-bold rounded-xl text-xs cursor-not-allowed flex items-center space-x-2 whitespace-nowrap"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>Reset Database to Seed State</span>
+                <span>Unavailable</span>
               </button>
             </div>
           </div>
@@ -722,26 +730,15 @@ export const Settings = () => {
 
         {/* Action Bar */}
         <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              if (confirm('Reset entire system database to default demonstration seed data?')) {
-                resetData();
-                alert('Database restored to defaults!');
-              }
-            }}
-            className="text-xs font-semibold text-slate-600 hover:text-rose-600 flex items-center space-x-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:border-rose-300 transition"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            <span>Reset Demo Database</span>
-          </button>
+          <span className="text-xs text-slate-500">Database reset is not available.</span>
 
           <button
             type="submit"
+            disabled={appDataLoadedForUser !== currentUser?.id}
             className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-bold text-xs rounded-xl shadow-md shadow-blue-600/20 transition flex items-center space-x-2"
           >
             <Save className="w-4 h-4" />
-            <span>Save Configuration Settings</span>
+            <span>{appDataLoadedForUser === currentUser?.id ? 'Save Configuration Settings' : 'Waiting for Database'}</span>
           </button>
         </div>
       </form>

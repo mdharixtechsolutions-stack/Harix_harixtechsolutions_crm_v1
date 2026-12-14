@@ -5,7 +5,6 @@ import { ACCESS_SCREENS, canAccessRoute, canAccessScreen, defaultRouteForModule,
 import { getCustomerBalance } from '../utils/customerBalance';
 import {
   initialCompanySettings,
-  initialEnquiries,
   initialLedgers,
   initialVouchers,
   initialQuotations,
@@ -37,9 +36,11 @@ const getLocalDateString = (date = new Date()) => {
 };
 const normalizeCompanySettings = (value) => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-  return /plot\s*42[, ]+cyber\s+tower/i.test(value.address || '')
-    ? { ...value, address: OFFICIAL_COMPANY_ADDRESS }
-    : value;
+  const sanitized = { ...value };
+  Object.keys(sanitized).filter(key => /token|verify|secret|password/i.test(key)).forEach(key => delete sanitized[key]);
+  return /plot\s*42[, ]+cyber\s+tower/i.test(sanitized.address || '')
+    ? { ...sanitized, address: OFFICIAL_COMPANY_ADDRESS }
+    : sanitized;
 };
 
 export const AppProvider = ({ children }) => {
@@ -255,6 +256,7 @@ export const AppProvider = ({ children }) => {
   // Global Toast Notifications
   const [toast, setToast] = useState(null);
   const [appDataLoadedForUser, setAppDataLoadedForUser] = useState(null);
+  const [appDataLoadErrorForUser, setAppDataLoadErrorForUser] = useState(null);
   const appDataWriteQueue = useRef(Promise.resolve());
   const appDataSaveFailed = useRef(false);
   const showToast = useCallback((toastData) => {
@@ -492,15 +494,18 @@ export const AppProvider = ({ children }) => {
   useEffect(() => {
     if (!currentUser?.id) {
       setAppDataLoadedForUser(null);
+      setAppDataLoadErrorForUser(null);
       return undefined;
     }
 
     let active = true;
     setAppDataLoadedForUser(null);
+    setAppDataLoadErrorForUser(null);
     apiClient.get('/app-data').then(result => {
       if (!active) return;
       if (!result?.success || !result.data || typeof result.data !== 'object') {
         console.error('[App data] Could not hydrate CRM data from MySQL:', result?.message || 'Unknown API error');
+        setAppDataLoadErrorForUser(currentUser.id);
         return;
       }
 
@@ -516,11 +521,20 @@ export const AppProvider = ({ children }) => {
       hydrateArray('invoices', setInvoices);
       hydrateArray('receipts', setReceipts);
       hydrateArray('followUps', setFollowUps);
+      if (!canAccessScreen(currentUser, 'client')) setCustomers([]);
+      if (!canAccessScreen(currentUser, 'accounts')) setInvoices([]);
+      if (!canAccessScreen(currentUser, 'crm')) setFollowUps([]);
+      if (!canAccessScreen(currentUser, 'accounts') && !canAccessScreen(currentUser, 'client')) setReceipts([]);
       hydrateArray('leadSources', setLeadSources);
       hydrateArray('industries', setIndustries);
       hydrateArray('departments', setDepartments);
       if (remote.settings && typeof remote.settings === 'object' && !Array.isArray(remote.settings)) setSettings(normalizeCompanySettings(remote.settings));
+      setAppDataLoadErrorForUser(null);
       setAppDataLoadedForUser(currentUser.id);
+    }).catch(error => {
+      if (!active) return;
+      console.error('[App data] Could not hydrate CRM data from MySQL:', error);
+      setAppDataLoadErrorForUser(currentUser.id);
     });
 
     return () => { active = false; };
@@ -722,32 +736,9 @@ export const AppProvider = ({ children }) => {
   };
 
   // WhatsApp Cloud API Send Message Handler
-  const sendWhatsAppCloudMessage = ({ to, message, templateName, recordType = 'enquiry', recordId, contactName, companyName }) => {
-    const timestamp = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const logSummary = `WhatsApp Cloud API Message (${templateName || 'Direct'}) sent to ${to}`;
-
-    if (recordType === 'enquiry' && recordId) {
-      addEnquiryInteraction(recordId, {
-        type: 'WhatsApp',
-        summary: logSummary,
-        notes: message,
-        outcome: 'Delivered via Meta Cloud API'
-      });
-    }
-
-    if (showToast) {
-      showToast({
-        title: 'WhatsApp Message Sent!',
-        message: `Dispatched to ${contactName || 'Client'} (${to}) via Meta Cloud API.`,
-        type: 'success'
-      });
-    }
-
-    return {
-      success: true,
-      messageId: `wamid_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`,
-      timestamp
-    };
+  const sendWhatsAppCloudMessage = () => {
+    showToast({ title: 'WhatsApp Cloud API is not connected', message: 'No backend delivery integration is configured, so this message was not sent or logged as delivered.', type: 'error' });
+    return { success: false, message: 'WhatsApp Cloud API backend integration is not configured.' };
   };
 
   const updateLeadStatus = (enquiryId, newStatus, reason = '') => {
@@ -1154,12 +1145,13 @@ export const AppProvider = ({ children }) => {
       role: empData.role || 'Developer',
       permissions: Array.isArray(empData.permissions) ? empData.permissions : defaultScreensForRole(empData.role || 'Developer'),
       shiftStart: empData.shiftStart || empData.loginFromTime || '09:30 AM',
-      shiftEnd: empData.shiftEnd || empData.loginToTime || '06:30 PM',
+      shiftEnd: empData.shiftEnd || empData.loginToTime || '06:00 PM',
       joinDate: empData.joinDate || new Date().toISOString().split('T')[0],
-      basicSalary: Number(empData.basicSalary) || 45000,
-      hra: Number(empData.hra) || 12000,
-      allowances: Number(empData.allowances) || 8000,
-      deductions: Number(empData.deductions) || 2000,
+      basicSalary: Number(empData.basicSalary) || 0,
+      hra: Number(empData.hra) || 0,
+      allowances: Number(empData.allowances) || 0,
+      incentives: Number(empData.incentives) || 0,
+      deductions: Number(empData.deductions) || 0,
       status: empData.status || 'Active'
     };
     const result = await apiClient.post('/employees', payload);
@@ -1871,16 +1863,18 @@ export const AppProvider = ({ children }) => {
   // --- Follow Ups ---
   const addFollowUp = (fupData) => {
     const newFup = {
-      id: `fup-${Date.now()}`,
+      id: `fup-${globalThis.crypto?.randomUUID?.() || Date.now()}`,
       enquiryNo: fupData.enquiryNo || '',
-      companyName: fupData.companyName,
-      clientName: fupData.clientName,
-      phone: fupData.phone,
-      date: fupData.date,
+      companyName: String(fupData.companyName || '').trim(),
+      clientName: String(fupData.clientName || fupData.customerName || '').trim(),
+      phone: String(fupData.phone || '').trim(),
+      date: fupData.nextFollowUpDate || fupData.date || getLocalDateString(),
+      nextFollowUpDate: fupData.nextFollowUpDate || fupData.date || getLocalDateString(),
       time: fupData.time || '11:00 AM',
       mode: fupData.mode || 'Phone Call',
+      assignedToName: String(fupData.assignedToName || '').trim(),
       status: 'Pending',
-      remarks: fupData.remarks || ''
+      remarks: String(fupData.remarks || '').trim()
     };
     setFollowUps(prev => [newFup, ...prev]);
   };
@@ -1894,24 +1888,23 @@ export const AppProvider = ({ children }) => {
     setSettings(prev => ({ ...prev, ...newSettings }));
   };
 
-  // Reset demo data
-  const resetData = () => {
-    setSettings(initialCompanySettings);
-    setEnquiries(initialEnquiries);
-    setCustomers([]);
-    setLedgers(initialLedgers);
-    setVouchers(initialVouchers);
-    setAttendance(initialAttendanceRecords);
-    setLeaveRequests([]);
-    setAmcContracts([]);
-    setQuotations(initialQuotations);
-    setInvoices(initialInvoices);
-    setTasks([]);
-    setFollowUps(initialFollowUps);
-    setReceipts([]);
-    setLeadSources(leadSourcesList);
-    setIndustries(industriesList);
-    setDepartments(departmentsList);
+  const saveSettings = async (newSettings) => {
+    if (!currentUser?.id || appDataLoadedForUser !== currentUser.id) {
+      return { success: false, message: 'Database data is still loading. Please try again shortly.' };
+    }
+    const nextSettings = normalizeCompanySettings({ ...settings, ...newSettings });
+    setSettings(nextSettings);
+    const snapshot = { customers, ledgers, vouchers, attendance, settings: nextSettings, quotations, invoices, receipts, followUps, leadSources, industries, departments };
+    const pendingSave = appDataWriteQueue.current.catch(() => undefined).then(() => apiClient.put('/app-data', { data: snapshot }));
+    appDataWriteQueue.current = pendingSave;
+    try {
+      const result = await pendingSave;
+      if (!result?.success) return { success: false, message: result?.message || 'Settings could not be saved to the database.' };
+      appDataSaveFailed.current = false;
+      return { success: true };
+    } catch (error) {
+      return { success: false, message: error?.message || 'Settings could not be saved to the database.' };
+    }
   };
 
   return (
@@ -1922,9 +1915,11 @@ export const AppProvider = ({ children }) => {
       setActiveSubTab,
       navigateTo,
       currentUser,
+      appDataLoadedForUser,
+      appDataLoadErrorForUser,
       settings,
       updateSettings,
-      resetData,
+      saveSettings,
 
       // Master references & dynamic setters
       productMasters,

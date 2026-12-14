@@ -35,6 +35,7 @@ import { deleteCustomerProfile, getAppData, saveAppData } from '../controllers/a
 import { createProduct, createSoftwareType, deleteProduct, deleteSoftwareGroup, deleteSoftwareType, getProductOptions, getProducts, getSoftwareGroups, getSoftwareTypes, updateProduct } from '../controllers/catalogController.js';
 import { createTask, getTaskOptions, getTasks, updateTask } from '../controllers/taskController.js';
 import { addAMCServiceLog, collectAMCContractPayment, createAMCContract, getAMCContracts, renewAMCContract } from '../controllers/amcController.js';
+import { addPayrollPermission, getPayrollData, savePayrollRuns } from '../controllers/payrollController.js';
 
 const router = express.Router();
 
@@ -96,6 +97,9 @@ router.get('/leaves', getLeaves);
 router.post('/leaves', createLeaveRequest);
 router.put('/leaves/:id/status', requireScreen('hrms-leaves'), updateLeaveStatus);
 router.delete('/leaves/:id', requireScreen('hrms-leaves'), deleteLeaveRequest);
+router.get('/payroll', requireScreen('hrms-payroll'), getPayrollData);
+router.post('/payroll/permissions', requireScreen('hrms-payroll'), addPayrollPermission);
+router.post('/payroll/save', requireScreen('hrms-payroll'), savePayrollRuns);
 
 // --- AMC Contracts ---
 router.use('/amc', requireScreen('amc'));

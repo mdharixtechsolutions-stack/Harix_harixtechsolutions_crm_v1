@@ -2,10 +2,8 @@ import React, { useEffect, useRef, useState, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppContext';
 import { 
-  Users, 
   Clock, 
   CalendarCheck, 
-  DollarSign, 
   UserPlus, 
   Search, 
   Shield, 
@@ -42,6 +40,7 @@ import { calculateEmployeePayroll, parseWorkingHours } from '../../utils/salaryC
 import { generatePaySlipPDF } from '../../utils/pdfGenerator';
 import { numberToWords } from '../../utils/numberToWords';
 import { canAccessScreen, canManageHRMSLeaves, isSuperAdmin } from '../../utils/accessControl';
+import { apiClient } from '../../services/api';
 
 export const HRMSView = () => {
   const { 
@@ -122,6 +121,70 @@ export const HRMSView = () => {
   // Payroll Period State
   const [payrollMonth, setPayrollMonth] = useState(new Date().getMonth());
   const [payrollYear, setPayrollYear] = useState(new Date().getFullYear());
+  const [payrollPermissions, setPayrollPermissions] = useState([]);
+  const [savedPayrollRuns, setSavedPayrollRuns] = useState([]);
+  const [payrollSaving, setPayrollSaving] = useState(false);
+  const [permissionTarget, setPermissionTarget] = useState(null);
+  const [permissionForm, setPermissionForm] = useState({ date: '', hours: '1', reason: '' });
+  const [permissionSaving, setPermissionSaving] = useState(false);
+  const canManagePayroll = isSuperAdmin(currentUser) || canManageHRMSLeaves(currentUser);
+
+  useEffect(() => {
+    if (currentView !== 'hrms-payroll') return undefined;
+    let active = true;
+    apiClient.get('/payroll', { month: payrollMonth + 1, year: payrollYear }).then(result => {
+      if (!active) return;
+      if (result?.success && result.data) {
+        setPayrollPermissions(Array.isArray(result.data.permissions) ? result.data.permissions : []);
+        setSavedPayrollRuns(Array.isArray(result.data.runs) ? result.data.runs : []);
+      } else {
+        setPayrollPermissions([]);
+        setSavedPayrollRuns([]);
+        showToast?.({ title: 'Payroll data unavailable', message: result?.message || 'Could not load saved payroll details from MySQL.', type: 'error' });
+      }
+    });
+    return () => { active = false; };
+  }, [currentView, payrollMonth, payrollYear, showToast]);
+
+  const handleSavePayroll = async (rows) => {
+    if (!canManagePayroll || payrollSaving) return;
+    setPayrollSaving(true);
+    const result = await apiClient.post('/payroll/save', {
+      month: payrollMonth + 1,
+      year: payrollYear,
+      rows: rows.map(({ emp, payroll }) => ({ employeeId: emp.id, payroll }))
+    });
+    setPayrollSaving(false);
+    if (!result?.success) {
+      showToast?.({ title: 'Payroll not saved', message: result?.message || 'Could not save payroll to MySQL.', type: 'error' });
+      return;
+    }
+    const refresh = await apiClient.get('/payroll', { month: payrollMonth + 1, year: payrollYear });
+    if (refresh?.success && refresh.data) setSavedPayrollRuns(refresh.data.runs || []);
+    showToast?.({ title: 'Monthly payroll saved', message: result.message || 'Payroll calculations were saved to MySQL.', type: 'success' });
+  };
+
+  const handleSavePermission = async (event) => {
+    event.preventDefault();
+    if (!permissionTarget || permissionSaving) return;
+    setPermissionSaving(true);
+    const result = await apiClient.post('/payroll/permissions', {
+      employeeId: permissionTarget.id,
+      month: payrollMonth + 1,
+      year: payrollYear,
+      ...permissionForm
+    });
+    setPermissionSaving(false);
+    if (!result?.success || !result.data) {
+      showToast?.({ title: 'Permission not saved', message: result?.message || 'Could not save permission to MySQL.', type: 'error' });
+      return;
+    }
+    setPayrollPermissions(previous => [...previous, result.data]);
+    setSavedPayrollRuns(previous => previous.filter(run => String(run.employeeId) !== String(permissionTarget.id)));
+    setPermissionTarget(null);
+    setPermissionForm({ date: '', hours: '1', reason: '' });
+    showToast?.({ title: 'Permission recorded', message: 'Permission hours are saved and included in salary deduction.', type: 'success' });
+  };
 
   // View mode for Employees: 'table' or 'grid'
   const [employeeViewMode, setEmployeeViewMode] = useState('table');
@@ -217,7 +280,7 @@ export const HRMSView = () => {
       department: emp.department || 'General',
       role: emp.role || 'Staff',
       joinDate: emp.joinDate || emp.dateOfJoining || '2025-01-01',
-      salary: Number(emp.salary || emp.basicSalary) || 45000,
+      salary: Number(emp.salary ?? emp.basicSalary) || 0,
       status: emp.status || 'Active',
       shift: emp.shiftStart ? `${emp.shiftStart} - ${emp.shiftEnd || '06:00 PM'}` : '09:00 AM - 06:00 PM',
       avatar: emp.avatar || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150',
@@ -508,7 +571,6 @@ export const HRMSView = () => {
       <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center space-x-2 text-blue-600 text-xs font-semibold uppercase tracking-wider mb-1">
-            <Users className="w-4 h-4" />
             <span>Human Resource Management System</span>
           </div>
           <h1 className="text-xl font-bold text-slate-900">Workforce & Operations Center</h1>
@@ -517,16 +579,6 @@ export const HRMSView = () => {
           </p>
         </div>
 
-        {/* Active Screen Indicator (Screen navigation exclusively via Sidebar dropdown) */}
-        <div className="flex items-center space-x-2.5 bg-purple-50/80 border border-purple-200 px-4 py-2 rounded-2xl">
-          <span className="text-[10px] text-purple-700 font-bold uppercase tracking-wider">Active Module:</span>
-          <span className="text-xs font-bold text-purple-950 font-mono">
-            {currentView === 'hrms-attendance' ? 'Attendance & Shifts' :
-             currentView === 'hrms-leaves' ? 'Leave Requests' :
-             currentView === 'hrms-payroll' ? 'Monthly Payroll' :
-             'Employee Profiles'}
-          </span>
-        </div>
       </div>
 
       {/* 2. SNS Auto Enterprise Gradient KPI Summary Cards */}
@@ -976,37 +1028,53 @@ export const HRMSView = () => {
           </div>
 
           {/* Today's KPI Counters */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="flex min-h-[82px] items-center justify-between rounded-lg border border-blue-100 bg-blue-50/70 px-4 py-3 transition-colors duration-150 hover:border-blue-200 hover:bg-blue-100/70">
-              <div>
-                <span className="text-xs font-medium text-slate-500">Present</span>
-                <div className="mt-1 text-2xl font-semibold leading-none text-slate-900">{presentCount}</div>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#101828]">Present</span>
+                <span className="whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">Geo Checked-In</span>
               </div>
-              <CheckCircle className="h-[18px] w-[18px] text-blue-600" />
+              <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">{presentCount}</div>
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                <span>Attendance status:</span>
+                <span className="font-bold text-[#101828]">Present</span>
+              </div>
             </div>
 
-            <div className="flex min-h-[82px] items-center justify-between rounded-lg border border-orange-100 bg-orange-50/70 px-4 py-3 transition-colors duration-150 hover:border-orange-200 hover:bg-orange-100/70">
-              <div>
-                <span className="text-xs font-medium text-slate-500">Late Check-in</span>
-                <div className="mt-1 text-2xl font-semibold leading-none text-slate-900">{lateCount}</div>
+            <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#101828]">Late Check-in</span>
+                <span className="whitespace-nowrap rounded-full bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700">Shift Alerts</span>
               </div>
-              <Clock className="h-[18px] w-[18px] text-orange-600" />
+              <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">{lateCount}</div>
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                <span>Attendance status:</span>
+                <span className="font-bold text-orange-700">Late</span>
+              </div>
             </div>
 
-            <div className="flex min-h-[82px] items-center justify-between rounded-lg border border-blue-100 bg-blue-50/70 px-4 py-3 transition-colors duration-150 hover:border-blue-200 hover:bg-blue-100/70">
-              <div>
-                <span className="text-xs font-medium text-slate-500">Half Day</span>
-                <div className="mt-1 text-2xl font-semibold leading-none text-slate-900">{halfDayCount}</div>
+            <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#101828]">Half Day</span>
+                <span className="whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">Partial Day</span>
               </div>
-              <Clock className="h-[18px] w-[18px] text-blue-600" />
+              <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">{halfDayCount}</div>
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                <span>Attendance status:</span>
+                <span className="font-bold text-[#101828]">Half Day</span>
+              </div>
             </div>
 
-            <div className="flex min-h-[82px] items-center justify-between rounded-lg border border-orange-100 bg-orange-50/70 px-4 py-3 transition-colors duration-150 hover:border-orange-200 hover:bg-orange-100/70">
-              <div>
-                <span className="text-xs font-medium text-slate-500">Absent / Leave</span>
-                <div className="mt-1 text-2xl font-semibold leading-none text-slate-900">{absentCount}</div>
+            <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+              <div className="mb-2 flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#101828]">Absent / Leave</span>
+                <span className="whitespace-nowrap rounded-full bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700">Leave Desk</span>
               </div>
-              <XCircle className="h-[18px] w-[18px] text-orange-600" />
+              <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">{absentCount}</div>
+              <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                <span>Attendance status:</span>
+                <span className="font-bold text-orange-700">Absent or on leave</span>
+              </div>
             </div>
           </div>
 
@@ -1024,7 +1092,7 @@ export const HRMSView = () => {
                     <th className="p-3">Clock Out</th>
                     <th className="p-3 text-center">Work Hours</th>
                     <th className="p-3 text-center">Status</th>
-                    <th className="p-3 text-right">Quick Update</th>
+                    <th className="p-3 text-right">{canViewAllAttendance ? 'Quick Update' : 'Actions'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -1112,34 +1180,37 @@ export const HRMSView = () => {
                               </button>
                             )}
 
-                            <select
-                              value={att.isPlaceholder ? '' : att.status}
-                              onChange={(e) => {
-                                const markFunc = markAttendance || markAttendanceRecord;
-                                if (markFunc) {
-                                  markFunc({
-                                    employeeId: att.employeeId,
-                                    date: att.date,
-                                    status: e.target.value
-                                  });
-                                }
-                              }}
-                              className="text-[11px] font-semibold border border-slate-200 rounded-lg px-2 py-1 bg-white outline-none"
-                            >
-                              {att.isPlaceholder && <option value="" disabled>—</option>}
-                              <option value="Present">Present</option>
-                              <option value="Late">Late</option>
-                              <option value="Half Day">Half Day</option>
-                              <option value="Absent">Absent</option>
-                              <option value="On Leave">On Leave</option>
-                            </select>
+                            {canViewAllAttendance && (
+                              <select
+                                value={att.isPlaceholder ? '' : att.status}
+                                onChange={(e) => {
+                                  const markFunc = markAttendance || markAttendanceRecord;
+                                  if (markFunc) {
+                                    markFunc({
+                                      employeeId: att.employeeId,
+                                      date: att.date,
+                                      status: e.target.value
+                                    });
+                                  }
+                                }}
+                                className="text-[11px] font-semibold border border-slate-200 rounded-lg px-2 py-1 bg-white outline-none"
+                                aria-label={`Update attendance status for ${att.employeeName} on ${att.date}`}
+                              >
+                                {att.isPlaceholder && <option value="" disabled>—</option>}
+                                <option value="Present">Present</option>
+                                <option value="Late">Late</option>
+                                <option value="Half Day">Half Day</option>
+                                <option value="Absent">Absent</option>
+                                <option value="On Leave">On Leave</option>
+                              </select>
+                            )}
                           </div>
                         </td>
                       </tr>
                     ))
                   ) : (
                     <tr>
-                      <td colSpan="9" className="p-8 text-center text-slate-400">
+                      <td colSpan={canViewAllAttendance ? 9 : 8} className="p-8 text-center text-slate-400">
                         No attendance records found for {attendanceDate}. Click "+ Mark Attendance" to add a record.
                       </td>
                     </tr>
@@ -1239,13 +1310,30 @@ export const HRMSView = () => {
               </select>
             </div>
 
-            <button
-              onClick={() => setIsApplyLeaveModalOpen(true)}
-              className="inline-flex items-center space-x-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition flex-shrink-0"
-            >
-              <PlusCircle className="w-4 h-4" />
-              <span>+ Apply for Leave</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              {canManagePayroll && (
+                <button
+                  type="button"
+                  disabled={!safeEmployees.length}
+                  onClick={() => {
+                    const employee = safeEmployees[0];
+                    setPermissionTarget({ id: employee.id, name: employee.name });
+                    setPermissionForm({ date: `${payrollYear}-${String(payrollMonth + 1).padStart(2, '0')}-01`, hours: '1', reason: '' });
+                  }}
+                  className="inline-flex items-center space-x-1.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-2 text-xs font-semibold text-amber-800 transition hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Clock className="h-4 w-4" />
+                  <span>Record Permission</span>
+                </button>
+              )}
+              <button
+                onClick={() => setIsApplyLeaveModalOpen(true)}
+                className="inline-flex items-center space-x-1.5 bg-orange-600 hover:bg-orange-700 text-white text-xs font-semibold px-4 py-2 rounded-xl shadow-xs transition flex-shrink-0"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>+ Apply for Leave</span>
+              </button>
+            </div>
           </div>
 
           {/* Leave Requests Table */}
@@ -1361,38 +1449,92 @@ export const HRMSView = () => {
          ======================================================== */}
       {currentView === 'hrms-payroll' && (() => {
         // Compute payroll metrics for all employees in selected month/year
-        const payrollRows = normalizedEmployees.map(emp => {
+        const payrollEmployees = canManagePayroll ? normalizedEmployees : normalizedEmployees.filter(emp => [currentUser?.id, currentUser?.empCode, currentUser?.employeeId].filter(Boolean).map(String).includes(String(emp.id)) || [currentUser?.id, currentUser?.empCode, currentUser?.employeeId].filter(Boolean).map(String).includes(String(emp.employeeId)));
+        const payrollRows = payrollEmployees.map(emp => {
           const payroll = calculateEmployeePayroll(
             emp.raw || emp,
             safeAttendance,
             safeLeaves,
             payrollMonth,
-            payrollYear
+            payrollYear,
+            payrollPermissions
           );
           return { emp, payroll };
         });
 
-        const totalGrossBase = payrollRows.reduce((sum, r) => sum + (r.payroll?.basicSalary || r.emp.salary), 0);
         const totalNetCalculated = payrollRows.reduce((sum, r) => sum + (r.payroll?.netSalary || 0), 0);
         const totalLiveAccrued = payrollRows.reduce((sum, r) => sum + (r.payroll?.liveAccruedSalary || 0), 0);
-        const monthDays = new Date(payrollYear, payrollMonth + 1, 0).getDate();
+        const monthDays = 26;
         const monthName = new Date(payrollYear, payrollMonth).toLocaleString('en-IN', { month: 'long', year: 'numeric' });
 
         return (
           <div className="space-y-4">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#101828]">Billing Period</span>
+                  <span className="whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">Payroll Cycle</span>
+                </div>
+                <div>
+                  <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">{monthName}</div>
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                    <span>Working days:</span>
+                    <span className="font-bold text-[#101828]">{monthDays} days</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#101828]">Total Covered Staff</span>
+                  <span className="whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">Payroll Staff</span>
+                </div>
+                <div>
+                  <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">{payrollRows.length} Employees</div>
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                    <span>Included in cycle:</span>
+                    <span className="font-bold text-[#101828]">{payrollRows.length} Staff</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#101828]">Net Projected Payroll</span>
+                  <span className="whitespace-nowrap rounded-full bg-blue-50 px-2.5 py-1 text-[10px] font-bold text-blue-700">Projected</span>
+                </div>
+                <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">₹{totalNetCalculated.toLocaleString('en-IN')}</div>
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                  <span>Payroll estimate:</span>
+                  <span className="font-bold text-[#101828]">Post deductions</span>
+                </div>
+              </div>
+
+              <div className="flex min-h-[170px] flex-col justify-between rounded-[20px] border border-slate-200 bg-white p-5 text-slate-700 shadow-[0_8px_24px_rgba(15,35,75,0.07)] transition duration-200 hover:-translate-y-0.5 hover:border-orange-200 hover:shadow-[0_12px_30px_rgba(15,35,75,0.11)]">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#101828]">Live Accrued to Date</span>
+                  <span className="whitespace-nowrap rounded-full bg-orange-50 px-2.5 py-1 text-[10px] font-bold text-orange-700">Live Accrual</span>
+                </div>
+                <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">₹{totalLiveAccrued.toLocaleString('en-IN')}</div>
+                <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
+                  <span>Based on:</span>
+                  <span className="font-bold text-[#101828]">Attendance to date</span>
+                </div>
+              </div>
+            </div>
+
             {/* Header with Month/Year Switcher & Summary KPIs */}
             <div className="bg-white p-5 rounded-3xl border border-slate-200 shadow-sm flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
               <div>
-                <div className="flex items-center space-x-2 text-purple-600 text-xs font-semibold uppercase tracking-wider mb-1">
-                  <DollarSign className="w-4 h-4" />
-                  <span>HRMS Automated Payroll & Salary Engine</span>
+                <div className="flex items-center space-x-2 text-blue-700 text-xs font-semibold uppercase tracking-wider mb-1">
+                  {/* <span>HRMS Automated Payroll & Salary Engine</span> */}
                 </div>
                 <h2 className="text-lg md:text-xl font-bold text-slate-900">
                   Monthly Payroll & Live Salary Accrual
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Strictly computed via: Payable Days = Total - Unapproved - Half Days • Daily Rate = Basic / Days • Net = (Rate × Payable) + Incentives - Deductions
-                </p>
+                {/* <p className="text-xs text-slate-500">
+                  26 working days monthly. Half-day equals 0.5 day. Permission deduction uses daily rate divided by 8.5 hours.
+                </p> */}
               </div>
 
               {/* Month & Year Selectors */}
@@ -1404,7 +1546,7 @@ export const HRMSView = () => {
                 >
                   {Array.from({ length: 12 }, (_, i) => (
                     <option key={i} value={i}>
-                      {new Date(2026, i).toLocaleString('en-IN', { month: 'long' })}
+                      {new Date(payrollYear, i).toLocaleString('en-IN', { month: 'long' })}
                     </option>
                   ))}
                 </select>
@@ -1414,8 +1556,9 @@ export const HRMSView = () => {
                   onChange={(e) => setPayrollYear(Number(e.target.value))}
                   className="px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs font-bold text-slate-800 outline-none"
                 >
-                  <option value={2026}>2026</option>
-                  <option value={2025}>2025</option>
+                  {Array.from({ length: 7 }, (_, index) => new Date().getFullYear() - 5 + index).map(year => (
+                    <option key={year} value={year}>{year}</option>
+                  ))}
                 </select>
 
                 <button
@@ -1428,56 +1571,19 @@ export const HRMSView = () => {
                 >
                   Current Cycle
                 </button>
+                {canManagePayroll && <button
+                  type="button"
+                  onClick={() => handleSavePayroll(payrollRows)}
+                  disabled={payrollSaving || !payrollRows.length}
+                  className="rounded-xl border border-blue-700 bg-blue-700 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {payrollSaving ? 'Saving…' : 'Save Payroll to Database'}
+                </button>}
               </div>
             </div>
 
             {/* Top KPI Metrics Banner */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <div className="bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-200 p-4 rounded-2xl shadow-2xs">
-                <span className="text-[10px] font-bold text-blue-700 uppercase tracking-wider block">Billing Period</span>
-                <div className="text-base sm:text-lg font-extrabold text-blue-950 mt-0.5">{monthName}</div>
-                <span className="text-[11px] text-blue-600 font-semibold">{monthDays} Total Days in Month</span>
-              </div>
-
-              <div className="bg-gradient-to-br from-slate-50 to-slate-100 border border-slate-200 p-4 rounded-2xl shadow-2xs">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Covered Staff</span>
-                <div className="text-base sm:text-lg font-extrabold text-slate-900 mt-0.5">{payrollRows.length} Employees</div>
-                <span className="text-[11px] text-slate-500 font-semibold">Engineering, Sales & HR</span>
-              </div>
-
-              <div className="bg-gradient-to-br from-purple-50 to-fuchsia-50 border border-purple-200 p-4 rounded-2xl shadow-2xs">
-                <span className="text-[10px] font-bold text-purple-700 uppercase tracking-wider block">Net Projected Payroll</span>
-                <div className="text-base sm:text-lg font-extrabold text-purple-900 mt-0.5">₹{totalNetCalculated.toLocaleString('en-IN')}</div>
-                <span className="text-[11px] text-purple-600 font-semibold">Post-deduction & incentives</span>
-              </div>
-
-              <div className="bg-gradient-to-br from-emerald-50 to-teal-50 border border-emerald-200 p-4 rounded-2xl shadow-2xs">
-                <span className="text-[10px] font-bold text-emerald-700 uppercase tracking-wider block">Live Accrued to Date</span>
-                <div className="text-base sm:text-lg font-extrabold text-emerald-800 mt-0.5">₹{totalLiveAccrued.toLocaleString('en-IN')}</div>
-                <span className="text-[11px] text-emerald-600 font-semibold">Real-time attendance accrual</span>
-              </div>
-            </div>
-
-            {/* Formula Explanation Callout */}
-            <div className="bg-blue-900 text-white p-4 rounded-2xl shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-3 text-xs">
-              <div className="space-y-1">
-                <div className="font-bold flex items-center space-x-2">
-                  <Sparkles className="w-4 h-4 text-amber-300" />
-                  <span>Configured HRMS Payroll Equations & Regulatory Parameters:</span>
-                </div>
-                <div className="text-blue-200 text-[11px] font-mono flex flex-wrap gap-x-4 gap-y-1">
-                  <span>1. Payable Days = Total Days ({monthDays}) - Unapproved Leaves - Half Days</span>
-                  <span>•</span>
-                  <span>2. Daily Rate = Basic Salary / Total Days</span>
-                  <span>•</span>
-                  <span>3. Net Salary = (Daily Rate × Payable Days) + Incentives - Deductions (5% PF)</span>
-                </div>
-              </div>
-              <div className="text-[10px] bg-blue-800/80 px-3 py-1.5 rounded-xl border border-blue-700 font-mono text-blue-200 whitespace-nowrap">
-                Shift: 09:30 AM - 06:30 PM (8.5h)
-              </div>
-            </div>
-
+          
             {/* Automated Payroll Table */}
             <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
@@ -1487,12 +1593,13 @@ export const HRMSView = () => {
                       <th className="p-3 w-10 text-center">#</th>
                       <th className="p-3">Employee</th>
                       <th className="p-3 text-center">Days / Cycle</th>
-                      <th className="p-3 text-center">Unapp / Half</th>
+                      <th className="p-3 text-center">Absent / Half</th>
                       <th className="p-3 text-center">Payable Days</th>
+                      <th className="p-3 text-right">Permission (hrs / ₹)</th>
                       <th className="p-3 text-right">Daily Rate</th>
                       <th className="p-3 text-right">Basic Salary</th>
                       <th className="p-3 text-right">Incentives (+)</th>
-                      <th className="p-3 text-right">Deductions (-)</th>
+                      <th className="p-3 text-right">Other Deductions</th>
                       <th className="p-3 text-right">Net Salary</th>
                       <th className="p-3 text-right">Live Accrual</th>
                       <th className="p-3 text-center">Work Hours</th>
@@ -1528,11 +1635,15 @@ export const HRMSView = () => {
                               {payroll?.payableDays || 0} d
                             </span>
                           </td>
-                          <td className="p-3 text-right font-mono font-semibold text-purple-700">
+                          <td className="p-3 text-right font-mono text-xs">
+                            <div className="font-semibold text-amber-700">{payroll?.permissionHours || 0} hrs</div>
+                            <div className="text-rose-600">−₹{(payroll?.permissionDeduction || 0).toLocaleString('en-IN')}</div>
+                          </td>
+                          <td className="p-3 text-right font-mono font-semibold text-blue-700">
                             ₹{(payroll?.dailyRate || 0).toLocaleString('en-IN')}
                           </td>
                           <td className="p-3 text-right font-mono font-semibold text-slate-800">
-                            ₹{(payroll?.basicSalary || emp.salary).toLocaleString('en-IN')}
+                            ₹{Number(payroll?.basicSalary ?? emp.salary ?? 0).toLocaleString('en-IN')}
                           </td>
                           <td className="p-3 text-right font-mono font-semibold text-emerald-600">
                             +₹{(payroll?.incentives || 0).toLocaleString('en-IN')}
@@ -1558,15 +1669,20 @@ export const HRMSView = () => {
                             )}
                           </td>
                           <td className="p-3 text-center">
-                            <button
-                              type="button"
-                              onClick={() => setSelectedEmployeeForPayslip({ employee: emp.raw || emp, payroll })}
-                              className="inline-flex items-center space-x-1.5 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-xs font-bold px-3 py-1.5 rounded-xl shadow-xs transition"
-                              title="Generate & View Official Pay Slip"
-                            >
-                              <FileText className="w-3.5 h-3.5" />
-                              <span>Payslip</span>
-                            </button>
+                            <div className="flex flex-col items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setSelectedEmployeeForPayslip({ employee: emp.raw || emp, payroll })}
+                                className="inline-flex items-center space-x-1.5 rounded-xl bg-blue-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-blue-800"
+                                title="Generate & View Official Pay Slip"
+                              >
+                                <FileText className="w-3.5 h-3.5" />
+                                <span>Payslip</span>
+                              </button>
+                              <span className={`text-[9px] font-semibold ${savedPayrollRuns.some(run => String(run.employeeId) === String(emp.id) && JSON.stringify(run.payroll) === JSON.stringify(payroll)) ? 'text-emerald-700' : 'text-slate-400'}`}>
+                                {savedPayrollRuns.some(run => String(run.employeeId) === String(emp.id) && JSON.stringify(run.payroll) === JSON.stringify(payroll)) ? 'Saved to MySQL' : 'Unsaved calculation'}
+                              </span>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1578,6 +1694,52 @@ export const HRMSView = () => {
           </div>
         );
       })()}
+
+      {permissionTarget && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4">
+          <form onSubmit={handleSavePermission} className="w-full max-w-md overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-amber-200 bg-amber-50 px-5 py-4">
+              <div>
+                <h3 className="font-bold text-slate-900">Record Approved Permission</h3>
+                <p className="mt-1 text-xs text-slate-600">Approved hours are saved and deducted in the selected payroll month.</p>
+              </div>
+              <button type="button" onClick={() => setPermissionTarget(null)} className="rounded-lg p-1 text-slate-500 hover:bg-white" aria-label="Close">×</button>
+            </div>
+            <div className="space-y-4 p-5">
+              <label className="block text-sm font-semibold text-slate-700">Employee
+                <select
+                  required
+                  value={permissionTarget.id}
+                  onChange={event => {
+                    const employee = safeEmployees.find(item => String(item.id) === event.target.value);
+                    if (employee) setPermissionTarget({ id: employee.id, name: employee.name });
+                  }}
+                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal outline-none focus:border-blue-500"
+                >
+                  {safeEmployees.map(employee => <option key={employee.id} value={employee.id}>{employee.name}</option>)}
+                </select>
+              </label>
+              <label className="block text-sm font-semibold text-slate-700">Permission date
+                <input type="date" required min={`${payrollYear}-${String(payrollMonth + 1).padStart(2, '0')}-01`} max={`${payrollYear}-${String(payrollMonth + 1).padStart(2, '0')}-${String(new Date(payrollYear, payrollMonth + 1, 0).getDate()).padStart(2, '0')}`} value={permissionForm.date} onChange={event => setPermissionForm(previous => ({ ...previous, date: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-500" />
+              </label>
+              <label className="block text-sm font-semibold text-slate-700">Approved permission duration
+                <select required value={permissionForm.hours} onChange={event => setPermissionForm(previous => ({ ...previous, hours: event.target.value }))} className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 font-normal outline-none focus:border-blue-500">
+                  <option value="1">1 hour</option>
+                  <option value="2">2 hours</option>
+                </select>
+              </label>
+              <label className="block text-sm font-semibold text-slate-700">Reason
+                <textarea required maxLength={500} rows={3} value={permissionForm.reason} onChange={event => setPermissionForm(previous => ({ ...previous, reason: event.target.value }))} placeholder="Short reason for approved permission" className="mt-1.5 w-full resize-y rounded-lg border border-slate-300 px-3 py-2 font-normal outline-none focus:border-blue-500" />
+              </label>
+              <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">Hourly deduction = monthly basic salary ÷ 26 working days ÷ 8.5 shift hours. The amount will recalculate after saving.</p>
+            </div>
+            <div className="flex justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+              <button type="button" onClick={() => setPermissionTarget(null)} className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700">Cancel</button>
+              <button type="submit" disabled={permissionSaving} className="rounded-lg bg-blue-700 px-4 py-2 text-sm font-bold text-white hover:bg-blue-800 disabled:opacity-60">{permissionSaving ? 'Saving…' : 'Save Permission'}</button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* --- MODAL 1: MARK ATTENDANCE MODAL --- */}
       {isMarkAttendanceModalOpen && (
@@ -1886,21 +2048,22 @@ export const HRMSView = () => {
       {/* --- MODAL 7: OFFICIAL MONTHLY PAY SLIP MODAL & PDF VIEWER --- */}
       {selectedEmployeeForPayslip && (() => {
         const { employee, payroll } = selectedEmployeeForPayslip;
-        const basic = payroll?.basicSalary || employee?.basicSalary || 50000;
-        const days = payroll?.daysInMonth || 30;
-        const payable = payroll?.payableDays || 30;
+        const basic = Number(payroll?.basicSalary ?? employee?.basicSalary ?? employee?.salary ?? 0);
+        const days = payroll?.daysInMonth ?? 26;
+        const payable = payroll?.payableDays ?? 26;
         const dailyRate = payroll?.dailyRate || Number((basic / days).toFixed(2));
-        const earnedBasic = payroll?.earnedBasic || Math.round(dailyRate * payable);
-        const incentives = payroll?.incentives || 8000;
-        const deductions = payroll?.deductions || Math.round(basic * 0.05);
-        const netSalary = payroll?.netSalary || Math.round((dailyRate * payable) + incentives - deductions);
+        const earnedBasic = Number(payroll?.earnedBasic ?? Math.round(dailyRate * payable));
+        const incentives = Number(payroll?.incentives ?? 0);
+        const deductions = Number(payroll?.deductions ?? 0);
+        const attendanceDeductions = Number(payroll?.unpaidLeaveDeduction || 0) + Number(payroll?.halfDayDeduction || 0) + Number(payroll?.permissionDeduction || 0);
+        const netSalary = Number(payroll?.netSalary ?? Math.max(0, Math.round(earnedBasic + incentives - deductions)));
         const amountWords = numberToWords(netSalary);
 
         return (
           <div className="fixed inset-0 bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4 z-50 animate-in fade-in duration-200">
             <div className="bg-white w-full max-w-3xl rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[94vh]">
               {/* Header */}
-              <div className="bg-gradient-to-r from-blue-900 via-indigo-950 to-slate-950 text-white px-6 py-4 flex items-center justify-between">
+              <div className="bg-[#1768bc] text-white px-6 py-4 flex items-center justify-between">
                 <div className="flex items-center space-x-3">
                   <div className="p-2.5 bg-blue-500/20 rounded-2xl border border-blue-400/30">
                     <FileText className="w-5 h-5 text-blue-300" />
@@ -2009,7 +2172,7 @@ export const HRMSView = () => {
                     </div>
                     <div>
                       <span className="text-[10px] text-slate-400 uppercase font-bold block">Shift Hours</span>
-                      <span className="font-mono text-slate-700">{employee.shiftStart || '09:30 AM'} - {employee.shiftEnd || '06:30 PM'}</span>
+                      <span className="font-mono text-slate-700">{employee.shiftStart || '09:30 AM'} - {employee.shiftEnd || '06:00 PM'}</span>
                     </div>
                   </div>
 
@@ -2018,7 +2181,7 @@ export const HRMSView = () => {
                     <div className="flex items-center justify-between text-xs font-bold text-blue-900">
                       <span>Attendance & Payable Days Equation:</span>
                       <span className="text-[11px] font-mono bg-blue-100/80 text-blue-800 px-2 py-0.5 rounded">
-                        Payable Days = Total ({days}) - Unapproved ({payroll?.unapprovedLeaves || 0}) - Half Days ({payroll?.halfDays || 0})
+                        Payable Days = 26 - unpaid days - half days x 0.5 - permission hours / 8.5
                       </span>
                     </div>
 
@@ -2063,36 +2226,28 @@ export const HRMSView = () => {
                       </thead>
                       <tbody className="divide-y divide-slate-100 text-slate-700 text-[11px]">
                         <tr>
-                          <td className="p-2.5 font-medium">Earned Basic Salary (Daily Rate × Payable Days)</td>
-                          <td className="p-2.5 text-right font-mono font-semibold">₹{earnedBasic.toLocaleString('en-IN')}</td>
-                          <td className="p-2.5 font-medium border-l border-slate-100">Provident Fund (PF 5% Mandatory)</td>
-                          <td className="p-2.5 text-right font-mono font-semibold text-rose-600">₹{deductions.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 font-medium">Monthly Basic Salary (26-day basis)</td>
+                          <td className="p-2.5 text-right font-mono font-semibold">Rs. {basic.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 font-medium border-l border-slate-100">Unpaid Leave / Absence (LOP)</td>
+                          <td className="p-2.5 text-right font-mono font-semibold text-rose-600">Rs. {(payroll?.unpaidLeaveDeduction || 0).toLocaleString('en-IN')}</td>
                         </tr>
                         <tr>
-                          <td className="p-2.5 font-medium">House Rent Allowance (HRA)</td>
-                          <td className="p-2.5 text-right font-mono font-semibold">₹{(payroll?.hra || Math.round(basic * 0.3)).toLocaleString('en-IN')}</td>
-                          <td className="p-2.5 font-medium border-l border-slate-100">Unapproved Leave Loss of Pay (LOP)</td>
-                          <td className="p-2.5 text-right font-mono font-semibold text-rose-600">
-                            ₹{Math.round(dailyRate * (payroll?.unapprovedLeaves || 0)).toLocaleString('en-IN')}
-                          </td>
+                          <td className="p-2.5 font-medium">Basic Pay After Attendance Adjustment</td>
+                          <td className="p-2.5 text-right font-mono font-semibold">Rs. {earnedBasic.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 font-medium border-l border-slate-100">Half-Day Deduction</td>
+                          <td className="p-2.5 text-right font-mono font-semibold text-rose-600">Rs. {(payroll?.halfDayDeduction || 0).toLocaleString('en-IN')}</td>
                         </tr>
                         <tr>
-                          <td className="p-2.5 font-medium">Special Project & Architecture Allowances</td>
-                          <td className="p-2.5 text-right font-mono font-semibold">₹{(payroll?.allowances || Math.round(basic * 0.15)).toLocaleString('en-IN')}</td>
-                          <td className="p-2.5 font-medium border-l border-slate-100">Professional & Statutory Tax</td>
-                          <td className="p-2.5 text-right font-mono font-semibold text-rose-600">₹0</td>
-                        </tr>
-                        <tr>
-                          <td className="p-2.5 font-medium">Performance / Milestone Incentives</td>
-                          <td className="p-2.5 text-right font-mono font-semibold text-emerald-600">+₹{incentives.toLocaleString('en-IN')}</td>
-                          <td className="p-2.5 font-medium border-l border-slate-100">Other Disciplinary Deductions</td>
-                          <td className="p-2.5 text-right font-mono font-semibold text-rose-600">₹0</td>
+                          <td className="p-2.5 font-medium">Approved Incentives</td>
+                          <td className="p-2.5 text-right font-mono font-semibold text-emerald-600">Rs. {incentives.toLocaleString('en-IN')}</td>
+                          <td className="p-2.5 font-medium border-l border-slate-100">Permission Deduction ({payroll?.permissionHours || 0} hours)</td>
+                          <td className="p-2.5 text-right font-mono font-semibold text-rose-600">Rs. {(payroll?.permissionDeduction || 0).toLocaleString('en-IN')}</td>
                         </tr>
                         <tr className="bg-slate-50 font-bold border-t border-slate-200 text-xs">
-                          <td className="p-3 text-slate-900">Total Gross Earnings</td>
-                          <td className="p-3 text-right font-mono text-slate-900">₹{(earnedBasic + incentives).toLocaleString('en-IN')}</td>
-                          <td className="p-3 text-slate-900 border-l border-slate-200">Total Deductions</td>
-                          <td className="p-3 text-right font-mono text-rose-700">₹{deductions.toLocaleString('en-IN')}</td>
+                          <td className="p-3 text-slate-900">Gross Pay (Basic + Incentives)</td>
+                          <td className="p-3 text-right font-mono text-slate-900">Rs. {(basic + incentives).toLocaleString('en-IN')}</td>
+                          <td className="p-3 text-slate-900 border-l border-slate-200">Total Other Deductions</td>
+                          <td className="p-3 text-right font-mono text-rose-700">Rs. {(deductions + attendanceDeductions).toLocaleString('en-IN')}</td>
                         </tr>
                       </tbody>
                     </table>

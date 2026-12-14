@@ -53,7 +53,9 @@ export const ClientView = () => {
     amcContracts = [], 
     activeSubTab, 
     navigateTo,
-    settings = {}
+    settings = {},
+    currentUser,
+    appDataLoadedForUser
   } = useApp();
 
   const safeCustomers = Array.isArray(customers) ? customers : [];
@@ -63,6 +65,15 @@ export const ClientView = () => {
   const safeAmc = Array.isArray(amcContracts) ? amcContracts : [];
   const activeCustomers = safeCustomers.filter(customer => !customer.status || customer.status === 'Active');
   const activeContracts = safeAmc.filter(contract => contract.status === 'Active');
+  const clientLinkedReceipts = safeReceipts.filter(receipt => safeCustomers.some(customer => {
+    const customerReferences = [customer.id, customer.customerId, customer.companyName, customer.name]
+      .map(value => String(value || '').trim().toLowerCase())
+      .filter(Boolean);
+    const receiptReferences = [receipt.customerId, receipt.customerRecordId, receipt.companyName, receipt.customerName]
+      .map(value => String(value || '').trim().toLowerCase())
+      .filter(Boolean);
+    return receiptReferences.some(reference => customerReferences.includes(reference));
+  }));
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -193,10 +204,12 @@ export const ClientView = () => {
     });
   }, [safeCustomers, safeInvoices, safeReceipts, searchTerm, statusFilter, productFilter, activeSubTab, fromDate, toDate]);
 
-  const totalOrdersVal = safeCustomers.reduce((sum, c) => sum + (Number(c.totalOrdersValue) || 0), 0);
   const totalReceivables = safeCustomers.reduce((sum, c) => sum + getCustomerBalance(c, safeInvoices, safeReceipts).totalDue, 0);
   const totalBranchesAll = activeCustomers.reduce((sum, c) => sum + (Number(c.branches || c.totalBranches) || 0), 0);
-  const totalCollections = safeReceipts.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0);
+  const receiptsLoadedFromDatabase = Boolean(currentUser?.id && appDataLoadedForUser === currentUser.id);
+  const totalCollections = receiptsLoadedFromDatabase
+    ? clientLinkedReceipts.reduce((sum, receipt) => sum + (Number(receipt.amount) || 0), 0)
+    : null;
   const activeAmcValue = activeContracts.reduce((sum, contract) => sum + (Number(contract.amcAmount) || 0), 0);
 
   return (
@@ -307,11 +320,13 @@ export const ClientView = () => {
           </div>
           <div className="relative z-10">
             <div className="text-[26px] font-bold tracking-tight text-[#0a2552]">
-              ₹{totalCollections.toLocaleString('en-IN')}
+              {receiptsLoadedFromDatabase ? `₹${totalCollections.toLocaleString('en-IN')}` : '—'}
             </div>
             <div className="mt-2 flex items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-600">
-              <span>Total contract value</span>
-              <span className="font-bold text-[#101828]">₹{(totalOrdersVal || 0).toLocaleString('en-IN')}</span>
+              <span>{receiptsLoadedFromDatabase ? 'Client-linked receipts' : 'Waiting for database'}</span>
+              <span className="font-bold text-[#101828]">
+                {receiptsLoadedFromDatabase ? clientLinkedReceipts.length.toLocaleString('en-IN') : '—'}
+              </span>
             </div>
           </div>
         </div>

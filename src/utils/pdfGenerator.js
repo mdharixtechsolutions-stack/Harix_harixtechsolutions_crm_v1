@@ -1159,7 +1159,7 @@ export const generatePaySlipPDF = (employee, payrollData, settings, { print = fa
     ['Employee Name:', employee.name || '-', 'Employee Code:', employee.empCode || employee.employeeId || 'HTS-001'],
     ['Designation:', employee.designation || 'Engineer', 'Department:', employee.department || 'Operations'],
     ['Date of Joining:', employee.joinDate || employee.dateOfJoining || '2025-01-01', 'Bank Name:', settings?.bankName || 'HDFC Bank Ltd'],
-    ['Shift Hours:', `${employee.shiftStart || '09:30 AM'} - ${employee.shiftEnd || '06:30 PM'}`, 'Salary Account No:', settings?.accountNumber || '50200088991122']
+    ['Shift Hours:', `${employee.shiftStart || '09:30 AM'} - ${employee.shiftEnd || '06:00 PM'}`, 'Salary Account No:', settings?.accountNumber || '50200088991122']
   ];
 
   autoTable(doc, {
@@ -1184,16 +1184,16 @@ export const generatePaySlipPDF = (employee, payrollData, settings, { print = fa
 
   const daysData = [
     [
-      `Total Days in Month: ${payrollData.daysInMonth}`,
-      `Unapproved Leaves: ${payrollData.unapprovedLeaves}`,
+      `Working-Day Basis: ${payrollData.workingDaysPerMonth || 26}`,
+      `Unpaid Days: ${payrollData.unapprovedLeaves}`,
       `Half Days: ${payrollData.halfDays}`,
-      `Payable Days: ${payrollData.payableDays} Days`
+      `Permission Hours: ${payrollData.permissionHours || 0} hrs`
     ],
     [
       `Daily Rate: Rs. ${payrollData.dailyRate}/day`,
-      `Overtime Hours: ${payrollData.overtimeHours || 0} hrs`,
-      `Late Marks: ${payrollData.lateMarks || 0}`,
-      `Effective Worked: ${payrollData.totalHoursWorked || 0} hrs`
+      `Hourly Rate: Rs. ${payrollData.hourlyRate || 0}/hour`,
+      `Payable Days: ${payrollData.payableDays} Days`,
+      `Worked Hours: ${payrollData.totalHoursWorked || 0} hrs`
     ]
   ];
 
@@ -1210,14 +1210,20 @@ export const generatePaySlipPDF = (employee, payrollData, settings, { print = fa
   doc.setFontSize(8.5);
   doc.setFont('helvetica', 'bold');
   doc.setTextColor(15, 23, 42);
-  doc.text('COMPENSATION COMPUTATION (FORMULA: (Daily Rate x Payable Days) + Incentives - Deductions):', 14, currentY);
+  doc.text('PAYROLL COMPUTATION (26 WORKING DAYS; HALF DAY = 0.5; PERMISSION = HOURLY RATE x HOURS):', 14, currentY);
 
+  const unpaidLeaveDeduction = Number(payrollData.unpaidLeaveDeduction) || 0;
+  const halfDayDeduction = Number(payrollData.halfDayDeduction) || 0;
+  const permissionDeduction = Number(payrollData.permissionDeduction) || 0;
+  const otherDeductions = Number(payrollData.deductions) || 0;
+  const totalDeductions = unpaidLeaveDeduction + halfDayDeduction + permissionDeduction + otherDeductions;
   const earningsDeductions = [
-    ['Earned Basic Salary (Daily Rate x Payable Days)', `Rs. ${payrollData.earnedBasic?.toLocaleString('en-IN')}`, 'Provident Fund (PF - 5%)', `Rs. ${payrollData.deductions?.toLocaleString('en-IN')}`],
-    ['House Rent Allowance (HRA)', `Rs. ${payrollData.hra?.toLocaleString('en-IN')}`, 'Professional / Statutory Tax', 'Rs. 0'],
-    ['Special Allowances', `Rs. ${payrollData.allowances?.toLocaleString('en-IN')}`, 'Unapproved Leave Loss of Pay', `Rs. ${Math.round(payrollData.dailyRate * (payrollData.unapprovedLeaves + payrollData.halfDays * 0.5)).toLocaleString('en-IN')}`],
-    ['Performance & Project Incentives', `Rs. ${payrollData.incentives?.toLocaleString('en-IN')}`, 'Total Deductions', `Rs. ${payrollData.deductions?.toLocaleString('en-IN')}`],
-    ['Gross Computed Earnings', `Rs. ${(payrollData.earnedBasic + payrollData.incentives)?.toLocaleString('en-IN')}`, 'Net Disbursed Amount', `Rs. ${payrollData.netSalary?.toLocaleString('en-IN')}`]
+    ['Monthly Basic Salary', `Rs. ${payrollData.basicSalary?.toLocaleString('en-IN')}`, 'Unpaid Absence / Leave', `Rs. ${unpaidLeaveDeduction.toLocaleString('en-IN')}`],
+    ['Earned Basic Pay After Attendance', `Rs. ${payrollData.earnedBasic?.toLocaleString('en-IN')}`, 'Half-Day Deduction', `Rs. ${halfDayDeduction.toLocaleString('en-IN')}`],
+    ['Approved Incentives', `Rs. ${payrollData.incentives?.toLocaleString('en-IN')}`, `Permission Deduction (${payrollData.permissionHours || 0} hours)`, `Rs. ${permissionDeduction.toLocaleString('en-IN')}`],
+    ['Monthly Working-Day Basis', '26 days', 'Statutory / Other Salary Deduction', `Rs. ${otherDeductions.toLocaleString('en-IN')}`],
+    ['Gross Pay Basis (Basic + Incentives)', `Rs. ${(payrollData.basicSalary + payrollData.incentives)?.toLocaleString('en-IN')}`, 'Total Deductions', `Rs. ${totalDeductions.toLocaleString('en-IN')}`],
+    ['Net Disbursed Amount', `Rs. ${payrollData.netSalary?.toLocaleString('en-IN')}`, '', '']
   ];
 
   autoTable(doc, {

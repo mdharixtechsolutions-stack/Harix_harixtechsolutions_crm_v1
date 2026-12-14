@@ -1,6 +1,6 @@
 import { canAccessScreen, isSuperAdmin } from '../../src/utils/accessControl.js';
 import db, { query } from '../config/db.js';
-import { findAttendanceRecord, loadAttendanceRecords, persistAttendanceRecord } from '../utils/attendanceRepository.js';
+import { loadAttendanceRecords, persistAttendanceRecord } from '../utils/attendanceRepository.js';
 
 const collectionScreens = {
   customers: 'client',
@@ -18,6 +18,18 @@ const collectionScreens = {
   departments: 'master'
 };
 const demoCustomerRecordIds = new Set(['cus-101', 'cus-102', 'cus-103', 'cus-104']);
+const demoCustomerReferences = new Set([
+  ...demoCustomerRecordIds,
+  'cli-1001', 'cli-1002', 'cli-1003', 'cli-1004',
+  'paramount textile mills', 'citycare poly clinics',
+  'moorthy sweets & bakery chain', 'bluesky logistics pvt ltd'
+]);
+const belongsToDemoCustomer = record => [record?.customerId, record?.customerRecordId, record?.companyName]
+  .some(value => demoCustomerReferences.has(String(value || '').trim().toLowerCase()));
+const demoPendingRecordIds = {
+  invoices: new Set(['inv-101', 'inv-102', 'inv-103']),
+  followUps: new Set(['fup-1', 'fup-2'])
+};
 
 const parseData = value => {
   if (value && typeof value === 'object') return value;
@@ -50,6 +62,20 @@ export const getAppData = async (req, res) => {
     for (const row of rows) {
       if (canAccessCollection(req.authUser, row.collection)) data[row.collection] = parseData(row.data);
     }
+    // Treat MySQL as the source of truth. Explicit empty collections prevent
+    // stale browser demo/cache values from appearing as live pending work.
+    if (canAccessCollection(req.authUser, 'receipts') && !Array.isArray(data.receipts)) data.receipts = [];
+    if (canAccessCollection(req.authUser, 'invoices') && !Array.isArray(data.invoices)) data.invoices = [];
+    if (canAccessCollection(req.authUser, 'followUps') && !Array.isArray(data.followUps)) data.followUps = [];
+    for (const collection of ['invoices', 'followUps']) {
+      if (!Array.isArray(data[collection])) continue;
+      const demoIds = demoPendingRecordIds[collection];
+      const filtered = data[collection].filter(record => !demoIds.has(String(record?.id || '').toLowerCase()));
+      if (filtered.length !== data[collection].length) {
+        data[collection] = filtered;
+        await query('UPDATE app_state SET data = ? WHERE collection = ?', [JSON.stringify(filtered), collection]);
+      }
+    }
     if (canAccessCollection(req.authUser, 'customers') && !Array.isArray(data.customers)) data.customers = [];
     if (Array.isArray(data.customers)) {
       const filteredCustomers = await removeCustomersWithoutSourceEnquiry(data.customers);
@@ -58,13 +84,16 @@ export const getAppData = async (req, res) => {
         await query('UPDATE app_state SET data = ? WHERE collection = ?', [JSON.stringify(filteredCustomers), 'customers']);
       }
     }
-    if (canAccessScreen(req.authUser, 'hrms-attendance')) {
-      if (Array.isArray(data.attendance)) {
-        for (const record of data.attendance) {
-          const existing = await findAttendanceRecord([record.employeeId, record.empCode], record.date);
-          if (!existing) await persistAttendanceRecord(record);
-        }
+    if (Array.isArray(data.receipts)) {
+      const filteredReceipts = data.receipts.filter(receipt => !belongsToDemoCustomer(receipt));
+      if (filteredReceipts.length !== data.receipts.length) {
+        data.receipts = filteredReceipts;
+        await query('UPDATE app_state SET data = ? WHERE collection = ?', [JSON.stringify(filteredReceipts), 'receipts']);
       }
+    }
+    if (canAccessScreen(req.authUser, 'hrms-attendance')) {
+      // Attendance records are read from the normalized MySQL table only.
+      // Do not recreate deleted/missing rows from an old app_state snapshot.
       const records = await loadAttendanceRecords();
       data.attendance = records.filter(record => canSeeAttendanceRecord(req.authUser, record));
     }
@@ -82,6 +111,9 @@ export const saveAppData = async (req, res) => {
   }
 
   const allowedEntries = Object.entries(input).filter(([collection]) => {
+    // Manual attendance status overrides are reserved for Super Admins.
+    // Punch in/out uses its dedicated authenticated endpoints instead.
+    if (collection === 'attendance' && !isSuperAdmin(req.authUser)) return false;
     return canAccessCollection(req.authUser, collection);
   });
 

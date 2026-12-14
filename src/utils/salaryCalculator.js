@@ -2,12 +2,12 @@
  * Automated Salary & Work Hours Computation Engine for Harix Tech Solutions HRMS
  * 
  * Formulas specified:
- * 1. Payable Days = Total Days - Unapproved Leaves - Half Days
- * 2. Daily Rate = Basic Salary / Total Days in Month
+ * 1. Payable Days = 26 - Unpaid Days - (Half Days x 0.5) - Permission Hours / Shift Hours
+ * 2. Daily Rate = Monthly Basic Salary / 26 working days
  * 3. Net Salary = (Daily Rate * Payable Days) + Incentives - Deductions
  * 
  * Working Hours & Session Tracking:
- * - Shift Window: 09:30 AM to 06:30 PM (8.5 Hours standard)
+ * - Shift Window: 09:30 AM to 06:00 PM (8.5 Hours standard)
  * - Clock In after 09:30 AM marks a Late Mark
  * - Work Hours > 8.5 Hours logged as Overtime
  */
@@ -17,56 +17,69 @@ export const calculateEmployeePayroll = (
   attendanceRecords = [], 
   leaveRequests = [], 
   month = new Date().getMonth(), 
-  year = new Date().getFullYear()
+  year = new Date().getFullYear(),
+  permissionRecords = []
 ) => {
   if (!employee) return null;
 
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const basicSalary = Number(employee.basicSalary || employee.salary || 50000);
-  const hra = Number(employee.hra) || Math.round(basicSalary * 0.3);
-  const allowances = Number(employee.allowances) || Math.round(basicSalary * 0.15);
-  const incentives = Number(employee.incentives) || (employee.role === 'Sales' ? 15000 : 8000);
-  const deductions = Number(employee.deductions) || Math.round(basicSalary * 0.05); // Standard PF & Statutory Deductions
+  const workingDaysPerMonth = 26;
+  const standardHoursPerDay = Math.max(1, Number(employee.dailyWorkingHours || employee.workHoursPerDay) || 8.5);
+  const basicSalary = Number(employee.basicSalary ?? employee.salary) || 0;
+  const hra = Number(employee.hra ?? Math.round(basicSalary * 0.3));
+  const allowances = Number(employee.allowances ?? Math.round(basicSalary * 0.15));
+  const incentives = Number(employee.incentives) || 0;
+  const deductions = Number(employee.deductions) || 0;
 
-  const empId = employee.id || employee.employeeId || employee.empCode;
+  const employeeIds = new Set([employee.id, employee.employeeId, employee.empCode].filter(Boolean).map(String));
   const monthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const matchesEmployee = item => employeeIds.has(String(item.employeeId || item.empCode || '')) || item.employeeName === employee.name;
 
-  // Filter attendance records for this employee in this month
-  const monthlyAttendance = attendanceRecords.filter(a => 
-    (a.employeeId === empId || a.employeeId === employee.empCode || a.employeeName === employee.name) && 
-    (a.date && a.date.startsWith(monthStr))
-  );
+  const monthlyAttendance = attendanceRecords.filter(a => matchesEmployee(a) && String(a.date || '').startsWith(monthStr));
+  const isWorkingDate = value => new Date(`${String(value).slice(0, 10)}T00:00:00Z`).getUTCDay() !== 0;
+  const countedAttendanceDates = new Set();
+  monthlyAttendance.forEach(record => { if (record.date) countedAttendanceDates.add(String(record.date).slice(0, 10)); });
+  const presentDays = monthlyAttendance.filter(a => ['Present', 'Late'].includes(a.status)).length;
+  const halfDays = monthlyAttendance.filter(a => a.status === 'Half Day' || a.isHalfDay).length;
+  const absentDates = new Set(monthlyAttendance.filter(a => a.status === 'Absent' && isWorkingDate(a.date)).map(a => String(a.date).slice(0, 10)));
 
-  // Present days & Half days count
-  const presentDays = monthlyAttendance.filter(a => a.status === 'Present').length;
-  const halfDays = monthlyAttendance.filter(a => a.status === 'Half Day').length;
+  // Rejected leave dates are unpaid; deduplicate dates already recorded absent.
+  const monthStart = `${monthStr}-01`;
+  const monthEnd = `${year}-${String(month + 1).padStart(2, '0')}-${String(new Date(year, month + 1, 0).getDate()).padStart(2, '0')}`;
+  const unapprovedLeaveDates = new Set();
+  leaveRequests.filter(leave => matchesEmployee(leave) && ['Rejected', 'Unapproved'].includes(leave.status)).forEach(leave => {
+    const start = String(leave.startDate || leave.fromDate || '').slice(0, 10);
+    const end = String(leave.endDate || leave.toDate || start).slice(0, 10);
+    if (!start || end < monthStart || start > monthEnd) return;
+    const cursor = new Date(`${start < monthStart ? monthStart : start}T00:00:00Z`);
+    const last = new Date(`${end > monthEnd ? monthEnd : end}T00:00:00Z`);
+    while (cursor <= last) {
+      const date = cursor.toISOString().slice(0, 10);
+      if (!countedAttendanceDates.has(date) && isWorkingDate(date)) unapprovedLeaveDates.add(date);
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+  });
+  const unapprovedLeaves = unapprovedLeaveDates.size + [...absentDates].filter(date => !unapprovedLeaveDates.has(date)).length;
+  const approvedLeaves = leaveRequests.filter(l => matchesEmployee(l) && l.status === 'Approved' && String(l.startDate || l.fromDate || '').slice(0, 7) === monthStr)
+    .reduce((sum, leave) => sum + (Number(leave.days) || 1), 0);
 
-  // Unapproved Leaves: Leaves that are Rejected or Unapproved
-  const unapprovedLeaves = leaveRequests.filter(l => 
-    (l.employeeId === empId || l.employeeName === employee.name) &&
-    (l.status === 'Rejected' || l.status === 'Unapproved')
-  ).reduce((sum, l) => sum + (Number(l.days) || 1), 0);
-
-  // Approved Leaves count
-  const approvedLeaves = leaveRequests.filter(l => 
-    (l.employeeId === empId || l.employeeName === employee.name) &&
-    l.status === 'Approved'
-  ).reduce((sum, l) => sum + (Number(l.days) || 1), 0);
-
-  // 1. Payable Days = Total Days - Unapproved Leaves - Half Days
-  const rawPayableDays = daysInMonth - unapprovedLeaves - halfDays;
-  const payableDays = Math.max(0, Math.min(daysInMonth, Number(rawPayableDays.toFixed(1))));
-
-  // 2. Daily Rate = Basic Salary / Total Days in Month
-  const dailyRate = Number((basicSalary / daysInMonth).toFixed(2));
-
-  // 3. Net Salary = (Daily Rate * Payable Days) + Incentives - Deductions
+  const monthlyPermissions = permissionRecords.filter(record => matchesEmployee(record) && String(record.date || record.permissionDate || '').startsWith(monthStr));
+  const permissionHours = monthlyPermissions.reduce((sum, record) => sum + Math.max(0, Number(record.hours) || 0), 0);
+  const dailyRate = Number((basicSalary / workingDaysPerMonth).toFixed(2));
+  const hourlyRate = Number((dailyRate / standardHoursPerDay).toFixed(2));
+  const permissionDeduction = Math.round(permissionHours * hourlyRate);
+  const unpaidDayEquivalent = unapprovedLeaves + halfDays * 0.5 + permissionHours / standardHoursPerDay;
+  const payableDays = Math.max(0, Number((workingDaysPerMonth - unpaidDayEquivalent).toFixed(2)));
   const earnedBasic = Math.round(dailyRate * payableDays);
-  const netSalary = Math.round((dailyRate * payableDays) + incentives - deductions);
+  const unpaidLeaveDeduction = Math.round(dailyRate * unapprovedLeaves);
+  const halfDayDeduction = Math.round(dailyRate * halfDays * 0.5);
+  const netSalary = Math.max(0, Math.round(earnedBasic + incentives - deductions));
 
-  // Live real-time accrued salary up to today
-  const accruedDays = presentDays + (halfDays * 0.5);
-  const liveAccruedSalary = Math.round((dailyRate * accruedDays) + ((incentives / daysInMonth) * presentDays) - ((deductions / daysInMonth) * presentDays));
+  const todayParts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+  const today = `${todayParts.find(part => part.type === 'year')?.value}-${todayParts.find(part => part.type === 'month')?.value}-${todayParts.find(part => part.type === 'day')?.value}`;
+  const elapsedPermissions = monthlyPermissions.filter(record => String(record.date || record.permissionDate || '').slice(0, 10) <= today);
+  const accruedPermissionHours = elapsedPermissions.reduce((sum, record) => sum + Math.max(0, Number(record.hours) || 0), 0);
+  const accruedBaseDays = Math.max(0, presentDays + halfDays * 0.5 - accruedPermissionHours / standardHoursPerDay);
+  const liveAccruedSalary = Math.max(0, Math.round(dailyRate * accruedBaseDays + incentives / workingDaysPerMonth * (presentDays + halfDays * 0.5) - deductions / workingDaysPerMonth * (presentDays + halfDays * 0.5) - accruedPermissionHours * hourlyRate));
 
   // Overtime and working hours analysis
   let totalHoursWorked = 0;
@@ -101,12 +114,19 @@ export const calculateEmployeePayroll = (
     monthName: new Date(year, month).toLocaleString('en-IN', { month: 'long', year: 'numeric' }),
     month: month + 1,
     year,
-    daysInMonth,
+    daysInMonth: workingDaysPerMonth,
+    workingDaysPerMonth,
+    standardHoursPerDay,
     basicSalary,
     hra,
     allowances,
     incentives,
     deductions,
+    permissionHours: Number(permissionHours.toFixed(2)),
+    hourlyRate,
+    permissionDeduction,
+    unpaidLeaveDeduction,
+    halfDayDeduction,
     unapprovedLeaves,
     approvedLeaves,
     halfDays,

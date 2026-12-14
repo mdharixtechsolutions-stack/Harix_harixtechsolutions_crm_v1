@@ -9,7 +9,7 @@ export const EmployeeSchema = {
   username: { type: String, required: true },
   password: { type: String, required: true },
   shiftStart: { type: String, default: '09:30 AM' },
-  shiftEnd: { type: String, default: '06:30 PM' },
+  shiftEnd: { type: String, default: '06:00 PM' },
   joinDate: { type: String, required: true },
   basicSalary: { type: Number, default: 0 },
   hra: { type: Number, default: 0 },

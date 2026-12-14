@@ -7,7 +7,6 @@ import {
   PlusCircle, 
   Clock, 
   UserCheck, 
-  RefreshCw, 
   Sparkles, 
   Users, 
   Inbox, 
@@ -36,7 +35,6 @@ export const Header = ({
     hasCheckedInToday,
     logout,
     attendance = [], 
-    resetData 
   } = useApp();
 
   const [showUserDropdown, setShowUserDropdown] = useState(false);
@@ -153,20 +151,6 @@ export const Header = ({
             <span className="hidden sm:inline">Punch In</span>
           </button>
         )}
-
-        {/* Reset Demo Data */}
-        <button
-          onClick={() => {
-            if (confirm('Reset all CRM data to default initial seed?')) {
-              resetData();
-            }
-          }}
-          className="rounded-lg p-1.5 text-slate-500 transition hover:bg-blue-50 hover:text-[#102b59]"
-          title="Reset Seed Data"
-          aria-label="Reset seed data"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
 
         {/* Notification Bell Icon (Upcoming Tasks & AMC Expiries) */}
         <NotificationBell />

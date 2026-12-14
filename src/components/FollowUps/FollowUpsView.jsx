@@ -28,12 +28,12 @@ export const FollowUpsView = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const [formData, setFormData] = useState({
-    companyName: safeEnquiries[0] ? safeEnquiries[0].companyName : 'Apex Healthcare Ltd',
-    customerName: safeEnquiries[0] ? safeEnquiries[0].customerName : 'Dr. Rajesh Kumar',
-    phone: safeEnquiries[0] ? safeEnquiries[0].phone : '+91 98401 23456',
-    remarks: 'Demo follow up and pricing review scheduled',
+    companyName: safeEnquiries[0]?.companyName || '',
+    customerName: safeEnquiries[0]?.customerName || '',
+    phone: safeEnquiries[0]?.phone || '',
+    remarks: '',
     nextFollowUpDate: new Date(Date.now() + 3 * 86400000).toISOString().split('T')[0],
-    assignedToName: safeEmployees[0] ? safeEmployees[0].name : 'Hariharan S'
+    assignedToName: safeEmployees[0]?.name || ''
   });
 
   const handleCreate = (e) => {

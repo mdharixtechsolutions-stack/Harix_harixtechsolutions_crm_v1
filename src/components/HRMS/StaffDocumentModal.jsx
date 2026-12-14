@@ -86,7 +86,7 @@ const buildAppointmentLetterText = (employee = {}, settings = {}) => {
     `1. Probation Period: You will be on probation for an initial duration of three (3) calendar months from your date of joining (${employee.dateOfJoining || employee.joinDate || 'As agreed'}). Subject to your satisfactory performance and adherence to company policies, your appointment will be formally confirmed in writing.`,
     `2. Duties and Responsibilities: You will perform the responsibilities designated for ${designation} and such other duties as assigned by project team leads and executive management.`,
     '3. Screen Permissions and Security Access: You are granted authorized access to company CRM and ERP screen matrices consistent with your role profile. Misuse of client information, source code, or financial records may result in disciplinary action.',
-    `4. Working Hours and Login Controls: Your scheduled working hours are from ${employee.loginFromTime || '09:00 AM'} to ${employee.loginToTime || '07:00 PM'}. You will record your daily attendance accordingly.`,
+    `4. Working Hours and Login Controls: Your scheduled working hours are from ${employee.loginFromTime || '09:30 AM'} to ${employee.loginToTime || '06:00 PM'}. You will record your daily attendance accordingly.`,
     '5. Notice Period: After confirmation, either party may terminate the employment contract by giving thirty (30) days written notice or gross salary in lieu thereof.',
     `For ${company}`,
     '[[COMPANY_SIGNATURE]]',

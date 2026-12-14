@@ -38,13 +38,13 @@ export const EmployeeDetailModal = ({ isOpen, onClose, employee }) => {
   const basicSalary = Number(employee.basicSalary || employee.salary) || 45000;
   const hra = Number(employee.hra) || Math.round(basicSalary * 0.4);
   const allowances = Number(employee.allowances) || Math.round(basicSalary * 0.35);
-  const deductions = Number(employee.deductions) || Math.round(basicSalary * 0.05); // 5% PF
+  const deductions = Number(employee.deductions) || 0;
   const grossMonthly = basicSalary + hra + allowances;
   const netMonthly = payrollMetrics.netSalary || (grossMonthly - deductions);
   const annualCtc = grossMonthly * 12;
 
-  const loginFrom = employee.shiftStart || employee.loginFromTime || '09:00 AM';
-  const loginTo = employee.shiftEnd || employee.loginToTime || '07:00 PM';
+  const loginFrom = employee.shiftStart || employee.loginFromTime || '09:30 AM';
+  const loginTo = employee.shiftEnd || employee.loginToTime || '06:00 PM';
   const empId = employee.empCode || employee.employeeId || employee.id || 'HTS-001';
 
   const permissions = [
@@ -235,7 +235,7 @@ export const EmployeeDetailModal = ({ isOpen, onClose, employee }) => {
                 <strong className="font-mono text-xs text-slate-900">₹{hra.toLocaleString('en-IN')}</strong>
               </div>
               <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-100">
-                <span className="text-[10px] text-slate-400 block font-semibold">PF & Tax Ded</span>
+                <span className="text-[10px] text-slate-400 block font-semibold">Other Deductions</span>
                 <strong className="font-mono text-xs text-rose-600">₹{deductions.toLocaleString('en-IN')}</strong>
               </div>
               <div className="bg-emerald-50 p-2.5 rounded-xl border border-emerald-200">

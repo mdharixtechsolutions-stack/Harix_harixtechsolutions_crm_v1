@@ -207,6 +207,8 @@ export const initializeCatalogData = async () => {
   if (!softwareTypeColumn.length) await query('ALTER TABLE product_catalog ADD COLUMN software_type_id VARCHAR(64) DEFAULT NULL AFTER software_group');
 
   const softwareOptions = [
+    ['Project Category', 'CRM'], ['Project Category', 'ERP'],
+    ['Project Category', 'Website'], ['Project Category', 'Digital Marketing'],
     ['Moi Tech Software', 'Moi 360'],
     ['ERP Software', 'Milk 360'], ['ERP Software', 'JCB 360'], ['ERP Software', 'Crusher 360'],
     ['ERP Software', 'Petrol 360'], ['ERP Software', 'DSA 360'], ['ERP Software', 'Realestate 360'],

@@ -37,7 +37,7 @@ export const AccountsView = () => {
     setActiveSubTab, 
     ledgers = [], 
     vouchers = [], 
-    customers = [], 
+    customers = [],
     invoices = [], 
     paymentReceipts = [],
     settings = {} 
@@ -46,6 +46,7 @@ export const AccountsView = () => {
   const safeLedgers = Array.isArray(ledgers) ? ledgers : [];
   const safeVouchers = Array.isArray(vouchers) ? vouchers : [];
   const safeCustomers = Array.isArray(customers) ? customers : [];
+  const normalizeGroup = value => String(value || '').toLowerCase().replace(/[^a-z]/g, '').replace(/s$/, '');
 
   // Modals
   const [isVoucherModalOpen, setIsVoucherModalOpen] = useState(false);
@@ -88,19 +89,14 @@ export const AccountsView = () => {
     return safeLedgers.map(ledger => {
       let balance = ledger.openingBalance || 0;
       const debits = safeVouchers.filter(v => v.debitLedgerId === ledger.id || v.debitLedgerName === ledger.name)
-        .reduce((sum, v) => sum + (Number(v.amount) || getVoucherDebit(v)), 0);
+        .reduce((sum, v) => sum + (Number(v.debitAmount) || Number(v.amount) || getVoucherDebit(v)), 0);
       const credits = safeVouchers.filter(v => v.creditLedgerId === ledger.id || v.creditLedgerName === ledger.name)
-        .reduce((sum, v) => sum + (Number(v.amount) || getVoucherCredit(v)), 0);
+        .reduce((sum, v) => sum + (Number(v.creditAmount) || Number(v.amount) || getVoucherCredit(v)), 0);
 
       // In accounting: Assets & Expenses increase on Debit, decrease on Credit.
       // Liabilities, Capital & Income increase on Credit, decrease on Debit.
-      const isAssetOrExpense = ledger.group === 'Cash-in-hand' || 
-                               ledger.group === 'Bank Accounts' || 
-                               ledger.group === 'Sundry Debtors' || 
-                               ledger.group === 'Fixed Assets' || 
-                               ledger.group === 'Current Assets' || 
-                               ledger.group === 'Direct Expenses' || 
-                               ledger.group === 'Indirect Expenses';
+      const group = normalizeGroup(ledger.group);
+      const isAssetOrExpense = ['cashinhand', 'bankaccount', 'sundrydebtor', 'fixedasset', 'currentasset', 'directexpense', 'indirectexpense'].includes(group);
 
       if (isAssetOrExpense) {
         balance = (ledger.openingType === 'Dr' ? balance : -balance) + debits - credits;
@@ -121,44 +117,42 @@ export const AccountsView = () => {
   }, [safeLedgers, safeVouchers]);
 
   // Cash & Bank balances
-  const cashLedgers = computedLedgers.filter(l => l.group === 'Cash-in-hand');
-  const bankLedgers = computedLedgers.filter(l => l.group === 'Bank Accounts');
-  const cashBalance = cashLedgers.reduce((s, l) => s + (l.currentBalance || 0), 0) || 125000;
-  const bankBalance = bankLedgers.reduce((s, l) => s + (l.currentBalance || 0), 0) || 2450000;
+  const cashLedgers = computedLedgers.filter(l => normalizeGroup(l.group) === 'cashinhand');
+  const bankLedgers = computedLedgers.filter(l => normalizeGroup(l.group) === 'bankaccount');
+  const cashBalance = cashLedgers.reduce((s, l) => s + (l.rawBalance || 0), 0);
+  const bankBalance = bankLedgers.reduce((s, l) => s + (l.rawBalance || 0), 0);
 
   // Debtors & Receivables
-  const totalDebtors = safeCustomers.reduce((sum, c) => sum + (c.pendingOutstanding || 0), 0);
-  const totalAmcReceivables = safeCustomers.reduce((sum, c) => sum + (c.amcDueAmount || 0), 0);
 
   // P&L COMPUTATIONS (Live Trading & Profit & Loss Statement)
-  const directIncomeLedgers = computedLedgers.filter(l => l.group === 'Direct Income');
-  const indirectIncomeLedgers = computedLedgers.filter(l => l.group === 'Indirect Income');
-  const directExpenseLedgers = computedLedgers.filter(l => l.group === 'Direct Expenses');
-  const indirectExpenseLedgers = computedLedgers.filter(l => l.group === 'Indirect Expenses');
+  const directIncomeLedgers = computedLedgers.filter(l => normalizeGroup(l.group) === 'directincome');
+  const indirectIncomeLedgers = computedLedgers.filter(l => normalizeGroup(l.group) === 'indirectincome');
+  const directExpenseLedgers = computedLedgers.filter(l => normalizeGroup(l.group) === 'directexpense');
+  const indirectExpenseLedgers = computedLedgers.filter(l => normalizeGroup(l.group) === 'indirectexpense');
 
-  const directIncomeTotal = directIncomeLedgers.reduce((s, l) => s + l.currentBalance, 0) || 4670000;
-  const indirectIncomeTotal = indirectIncomeLedgers.reduce((s, l) => s + l.currentBalance, 0) || 0;
+  const directIncomeTotal = directIncomeLedgers.reduce((s, l) => s + l.rawBalance, 0);
+  const indirectIncomeTotal = indirectIncomeLedgers.reduce((s, l) => s + l.rawBalance, 0);
   const totalIncome = directIncomeTotal + indirectIncomeTotal;
 
-  const directExpenseTotal = directExpenseLedgers.reduce((s, l) => s + l.currentBalance, 0) || 0;
-  const indirectExpenseTotal = indirectExpenseLedgers.reduce((s, l) => s + l.currentBalance, 0) || 2070000;
+  const directExpenseTotal = directExpenseLedgers.reduce((s, l) => s + l.rawBalance, 0);
+  const indirectExpenseTotal = indirectExpenseLedgers.reduce((s, l) => s + l.rawBalance, 0);
   const totalExpenses = directExpenseTotal + indirectExpenseTotal;
 
   // Live Net Profit
   const liveNetProfit = totalIncome - totalExpenses;
 
   // BALANCE SHEET COMPUTATIONS (With Live Net Profit Syncing)
-  const fixedAssets = 850000;
-  const securityDeposits = 150000;
-  const totalCurrentAssets = bankBalance + cashBalance + totalDebtors + totalAmcReceivables + securityDeposits;
+  const groupBalance = group => computedLedgers.filter(l => normalizeGroup(l.group) === normalizeGroup(group)).reduce((sum, l) => sum + (l.rawBalance || 0), 0);
+  const totalDebtors = groupBalance('Sundry Debtors');
+  const totalAmcReceivables = safeCustomers.reduce((sum, customer) => sum + (Number(customer.amcDueAmount) || 0), 0);
+  const fixedAssets = groupBalance('Fixed Assets');
+  const currentAssets = groupBalance('Current Assets');
+  const sundryDebtorLedgers = groupBalance('Sundry Debtors');
+  const totalCurrentAssets = cashBalance + bankBalance + currentAssets + sundryDebtorLedgers + totalAmcReceivables;
   const totalAssets = fixedAssets + totalCurrentAssets;
-
-  const sundryCreditors = 245000;
-  const gstPayable = 88000;
-  const totalCurrentLiabilities = sundryCreditors + gstPayable;
-  const baseShareCapital = 1500000;
-  const retainedEarnings = totalAssets - totalCurrentLiabilities - baseShareCapital;
-  const totalLiabilitiesAndEquity = totalCurrentLiabilities + baseShareCapital + retainedEarnings;
+  const totalCurrentLiabilities = ['Sundry Creditors', 'Current Liabilities', 'Duties & Taxes'].reduce((sum, group) => sum + groupBalance(group), 0);
+  const capital = groupBalance('Capital Account');
+  const totalLiabilitiesAndEquity = totalCurrentLiabilities + capital + liveNetProfit;
 
   // DAY BOOK TRANSACTIONS
   const dayBookVouchers = useMemo(() => {
@@ -415,7 +409,7 @@ export const AccountsView = () => {
                 </div>
                 <div className="font-bold text-sm text-slate-900 mt-1 line-clamp-1">{l.displayName}</div>
                 <div className="text-base font-bold text-emerald-600 mt-2 flex items-baseline justify-between">
-                  <span>₹{(l.currentBalance || 0).toLocaleString('en-IN')}</span>
+                  <span>â‚¹{(l.currentBalance || 0).toLocaleString('en-IN')}</span>
                   <span className="text-xs font-mono text-slate-400">{l.currentBalanceType}</span>
                 </div>
               </div>
@@ -442,8 +436,8 @@ export const AccountsView = () => {
                     <th className="p-3">Party / Ledger Head</th>
                     <th className="p-3">Debit Account (Dr)</th>
                     <th className="p-3">Credit Account (Cr)</th>
-                    <th className="p-3 text-right">Debit (₹)</th>
-                    <th className="p-3 text-right">Credit (₹)</th>
+                    <th className="p-3 text-right">Debit (â‚¹)</th>
+                    <th className="p-3 text-right">Credit (â‚¹)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -471,10 +465,10 @@ export const AccountsView = () => {
                           <td className="p-3 text-slate-600">{v.debitLedgerName || 'Cash/Bank'}</td>
                           <td className="p-3 text-slate-600">{v.creditLedgerName || 'Sales/Income'}</td>
                           <td className="p-3 text-right font-bold text-emerald-700">
-                            {debitAmt > 0 ? `₹${debitAmt.toLocaleString('en-IN')}` : '-'}
+                            {debitAmt > 0 ? `â‚¹${debitAmt.toLocaleString('en-IN')}` : '-'}
                           </td>
                           <td className="p-3 text-right font-bold text-rose-700">
-                            {creditAmt > 0 ? `₹${creditAmt.toLocaleString('en-IN')}` : '-'}
+                            {creditAmt > 0 ? `â‚¹${creditAmt.toLocaleString('en-IN')}` : '-'}
                           </td>
                         </tr>
                       );
@@ -530,7 +524,7 @@ export const AccountsView = () => {
                     <th className="p-3">Debit Ledger (Dr)</th>
                     <th className="p-3">Credit Ledger (Cr)</th>
                     <th className="p-3">Reference #</th>
-                    <th className="p-3 text-right">Amount (₹)</th>
+                    <th className="p-3 text-right">Amount (â‚¹)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -557,7 +551,7 @@ export const AccountsView = () => {
                         <td className="p-3 text-slate-600">{v.creditLedgerName}</td>
                         <td className="p-3 font-mono text-slate-400">{v.referenceNo || '-'}</td>
                         <td className="p-3 text-right font-bold text-slate-900 text-sm">
-                          ₹{(Number(v.amount) || getVoucherDebit(v) || getVoucherCredit(v) || 0).toLocaleString('en-IN')}
+                          â‚¹{(Number(v.amount) || getVoucherDebit(v) || getVoucherCredit(v) || 0).toLocaleString('en-IN')}
                         </td>
                       </tr>
                     ))}
@@ -601,10 +595,10 @@ export const AccountsView = () => {
 
             <div className="flex items-center space-x-3 text-xs font-bold">
               <span className="text-emerald-700 bg-emerald-50 px-3 py-1 rounded-xl border border-emerald-200">
-                Total Day Debit: ₹{totalDayDebit.toLocaleString('en-IN')}
+                Total Day Debit: â‚¹{totalDayDebit.toLocaleString('en-IN')}
               </span>
               <span className="text-rose-700 bg-rose-50 px-3 py-1 rounded-xl border border-rose-200">
-                Total Day Credit: ₹{totalDayCredit.toLocaleString('en-IN')}
+                Total Day Credit: â‚¹{totalDayCredit.toLocaleString('en-IN')}
               </span>
             </div>
           </div>
@@ -618,8 +612,8 @@ export const AccountsView = () => {
                     <th className="p-3">Voucher Type</th>
                     <th className="p-3">Particulars (Debit By / Credit To)</th>
                     <th className="p-3">Narration</th>
-                    <th className="p-3 text-right">Debit Amount (₹)</th>
-                    <th className="p-3 text-right">Credit Amount (₹)</th>
+                    <th className="p-3 text-right">Debit Amount (â‚¹)</th>
+                    <th className="p-3 text-right">Credit Amount (â‚¹)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -639,17 +633,17 @@ export const AccountsView = () => {
                           <td className="p-3">
                             <div className="font-bold text-slate-900">{v.partyName}</div>
                             <div className="text-[11px] text-slate-500">
-                              Dr: {v.debitLedgerName} • Cr: {v.creditLedgerName}
+                              Dr: {v.debitLedgerName} â€¢ Cr: {v.creditLedgerName}
                             </div>
                           </td>
                           <td className="p-3 text-slate-500 italic max-w-xs truncate">
                             {v.narration || '-'}
                           </td>
                           <td className="p-3 text-right font-bold text-emerald-600">
-                            {debit > 0 ? `₹${debit.toLocaleString('en-IN')}` : '-'}
+                            {debit > 0 ? `â‚¹${debit.toLocaleString('en-IN')}` : '-'}
                           </td>
                           <td className="p-3 text-right font-bold text-rose-600">
-                            {credit > 0 ? `₹${credit.toLocaleString('en-IN')}` : '-'}
+                            {credit > 0 ? `â‚¹${credit.toLocaleString('en-IN')}` : '-'}
                           </td>
                         </tr>
                       );
@@ -678,7 +672,7 @@ export const AccountsView = () => {
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
               <div>
                 <span className="text-xs font-bold text-slate-400 uppercase">Cash-in-Hand Book</span>
-                <div className="text-2xl font-bold text-emerald-700 mt-1">₹{(cashBalance || 0).toLocaleString('en-IN')}</div>
+                <div className="text-2xl font-bold text-emerald-700 mt-1">â‚¹{(cashBalance || 0).toLocaleString('en-IN')}</div>
                 <div className="text-xs text-slate-500 mt-0.5">Petty Cash Register Closing Balance</div>
               </div>
               <div className="p-3 bg-emerald-50 text-emerald-600 rounded-2xl">
@@ -688,9 +682,9 @@ export const AccountsView = () => {
 
             <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
               <div>
-                <span className="text-xs font-bold text-slate-400 uppercase">Bank Book (HDFC Current A/c)</span>
-                <div className="text-2xl font-bold text-blue-700 mt-1">₹{(bankBalance || 0).toLocaleString('en-IN')}</div>
-                <div className="text-xs text-slate-500 mt-0.5">Account # 50200088991122 • Real-Time Live Balance</div>
+                <span className="text-xs font-bold text-slate-400 uppercase">Bank Book</span>
+                <div className="text-2xl font-bold text-blue-700 mt-1">â‚¹{(bankBalance || 0).toLocaleString('en-IN')}</div>
+                <div className="text-xs text-slate-500 mt-0.5">Balance from recorded bank ledger vouchers</div>
               </div>
               <div className="p-3 bg-blue-50 text-blue-600 rounded-2xl">
                 <Building className="w-6 h-6" />
@@ -713,8 +707,8 @@ export const AccountsView = () => {
                       <th className="p-3">Voucher # / Date</th>
                       <th className="p-3">Particulars</th>
                       <th className="p-3">Voucher Type</th>
-                      <th className="p-3 text-right">Cash Received (Dr ₹)</th>
-                      <th className="p-3 text-right">Cash Paid (Cr ₹)</th>
+                      <th className="p-3 text-right">Cash Received (Dr â‚¹)</th>
+                      <th className="p-3 text-right">Cash Paid (Cr â‚¹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -727,10 +721,10 @@ export const AccountsView = () => {
                         <td className="p-3 font-semibold text-slate-900">{v.partyName}</td>
                         <td className="p-3">{v.voucherType}</td>
                         <td className="p-3 text-right font-bold text-emerald-600">
-                          {v.debitLedgerName?.toLowerCase().includes('cash') ? `₹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
+                          {v.debitLedgerName?.toLowerCase().includes('cash') ? `â‚¹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
                         </td>
                         <td className="p-3 text-right font-bold text-rose-600">
-                          {v.creditLedgerName?.toLowerCase().includes('cash') ? `₹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
+                          {v.creditLedgerName?.toLowerCase().includes('cash') ? `â‚¹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
                         </td>
                       </tr>
                     ))}
@@ -755,8 +749,8 @@ export const AccountsView = () => {
                       <th className="p-3">Voucher # / Date</th>
                       <th className="p-3">Particulars / Party</th>
                       <th className="p-3">Reference / Cheque #</th>
-                      <th className="p-3 text-right">Deposits / Inflow (Dr ₹)</th>
-                      <th className="p-3 text-right">Withdrawals / Outflow (Cr ₹)</th>
+                      <th className="p-3 text-right">Deposits / Inflow (Dr â‚¹)</th>
+                      <th className="p-3 text-right">Withdrawals / Outflow (Cr â‚¹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -770,11 +764,11 @@ export const AccountsView = () => {
                         <td className="p-3 font-mono text-slate-500">{v.referenceNo || v.chequeNo || '-'}</td>
                         <td className="p-3 text-right font-bold text-emerald-600">
                           {v.debitLedgerName?.toLowerCase().includes('bank') || v.debitLedgerName?.toLowerCase().includes('hdfc') 
-                            ? `₹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
+                            ? `â‚¹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
                         </td>
                         <td className="p-3 text-right font-bold text-rose-600">
                           {v.creditLedgerName?.toLowerCase().includes('bank') || v.creditLedgerName?.toLowerCase().includes('hdfc') 
-                            ? `₹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
+                            ? `â‚¹${(Number(v.amount) || 0).toLocaleString('en-IN')}` : '-'}
                         </td>
                       </tr>
                     ))}
@@ -810,8 +804,8 @@ export const AccountsView = () => {
                   <tr className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
                     <th className="p-3">Ledger Name</th>
                     <th className="p-3">Account Group</th>
-                    <th className="p-3 text-right">Debit Balance (Dr ₹)</th>
-                    <th className="p-3 text-right">Credit Balance (Cr ₹)</th>
+                    <th className="p-3 text-right">Debit Balance (Dr â‚¹)</th>
+                    <th className="p-3 text-right">Credit Balance (Cr â‚¹)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-slate-700">
@@ -822,10 +816,10 @@ export const AccountsView = () => {
                         <td className="p-3 font-semibold text-slate-900">{l.displayName}</td>
                         <td className="p-3 text-slate-500">{l.group}</td>
                         <td className="p-3 text-right font-mono font-medium text-slate-800">
-                          {isDebit ? `₹${(l.currentBalance || 0).toLocaleString('en-IN')}` : '-'}
+                          {isDebit ? `â‚¹${(l.currentBalance || 0).toLocaleString('en-IN')}` : '-'}
                         </td>
                         <td className="p-3 text-right font-mono font-medium text-slate-800">
-                          {!isDebit ? `₹${(l.currentBalance || 0).toLocaleString('en-IN')}` : '-'}
+                          {!isDebit ? `â‚¹${(l.currentBalance || 0).toLocaleString('en-IN')}` : '-'}
                         </td>
                       </tr>
                     );
@@ -835,10 +829,10 @@ export const AccountsView = () => {
                   <tr className="bg-slate-100 font-bold text-slate-900 border-t-2 border-slate-300">
                     <td colSpan="2" className="p-3 text-right uppercase">Total Trial Balance:</td>
                     <td className="p-3 text-right font-mono text-emerald-700 text-sm">
-                      ₹{filteredLedgers.filter(l => l.currentBalanceType === 'Dr').reduce((s, l) => s + l.currentBalance, 0).toLocaleString('en-IN')}
+                      â‚¹{filteredLedgers.filter(l => l.currentBalanceType === 'Dr').reduce((s, l) => s + l.currentBalance, 0).toLocaleString('en-IN')}
                     </td>
                     <td className="p-3 text-right font-mono text-emerald-700 text-sm">
-                      ₹{filteredLedgers.filter(l => l.currentBalanceType === 'Cr').reduce((s, l) => s + l.currentBalance, 0).toLocaleString('en-IN')}
+                      â‚¹{filteredLedgers.filter(l => l.currentBalanceType === 'Cr').reduce((s, l) => s + l.currentBalance, 0).toLocaleString('en-IN')}
                     </td>
                   </tr>
                 </tfoot>
@@ -861,7 +855,7 @@ export const AccountsView = () => {
             <div className={`text-xs font-bold px-3 py-1 rounded-full border ${
               liveNetProfit >= 0 ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
             }`}>
-              Live Net Profit: ₹{(liveNetProfit || 0).toLocaleString('en-IN')}
+              Live Net Profit: â‚¹{(liveNetProfit || 0).toLocaleString('en-IN')}
             </div>
           </div>
 
@@ -881,7 +875,7 @@ export const AccountsView = () => {
                   {indirectExpenseLedgers.map(l => (
                     <div key={l.id} className="flex justify-between py-1.5 border-b border-slate-100">
                       <span className="text-slate-600">{l.displayName}</span>
-                      <span className="font-semibold text-slate-900">₹{l.currentBalance.toLocaleString('en-IN')}</span>
+                      <span className="font-semibold text-slate-900">â‚¹{l.currentBalance.toLocaleString('en-IN')}</span>
                     </div>
                   ))}
                   {indirectExpenseLedgers.length === 0 && (
@@ -892,7 +886,7 @@ export const AccountsView = () => {
                 <div className="pt-2">
                   <div className="flex justify-between py-1 text-slate-800 font-bold border-t border-slate-200">
                     <span>Total Operating Expenses</span>
-                    <span>₹{(totalExpenses || 0).toLocaleString('en-IN')}</span>
+                    <span>â‚¹{(totalExpenses || 0).toLocaleString('en-IN')}</span>
                   </div>
                 </div>
 
@@ -900,14 +894,14 @@ export const AccountsView = () => {
                 {liveNetProfit >= 0 && (
                   <div className="p-3 bg-emerald-50 rounded-xl border border-emerald-200 flex justify-between font-bold text-emerald-800 text-sm">
                     <span>Net Profit Transferred to Balance Sheet</span>
-                    <span>₹{(liveNetProfit || 0).toLocaleString('en-IN')}</span>
+                    <span>â‚¹{(liveNetProfit || 0).toLocaleString('en-IN')}</span>
                   </div>
                 )}
               </div>
 
               <div className="pt-3 border-t-2 border-slate-900 flex justify-between font-bold text-slate-900 text-sm">
                 <span>Total:</span>
-                <span>₹{(Math.max(totalIncome, totalExpenses) || 0).toLocaleString('en-IN')}</span>
+                <span>â‚¹{(Math.max(totalIncome, totalExpenses) || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
 
@@ -926,7 +920,7 @@ export const AccountsView = () => {
                   {directIncomeLedgers.map(l => (
                     <div key={l.id} className="flex justify-between py-1.5 border-b border-slate-100">
                       <span className="text-slate-600">{l.displayName}</span>
-                      <span className="font-semibold text-emerald-700">₹{l.currentBalance.toLocaleString('en-IN')}</span>
+                      <span className="font-semibold text-emerald-700">â‚¹{l.currentBalance.toLocaleString('en-IN')}</span>
                     </div>
                   ))}
                 </div>
@@ -934,21 +928,21 @@ export const AccountsView = () => {
                 <div className="pt-2">
                   <div className="flex justify-between py-1 text-slate-800 font-bold border-t border-slate-200">
                     <span>Total Gross Revenue</span>
-                    <span>₹{(totalIncome || 0).toLocaleString('en-IN')}</span>
+                    <span>â‚¹{(totalIncome || 0).toLocaleString('en-IN')}</span>
                   </div>
                 </div>
 
                 {liveNetProfit < 0 && (
                   <div className="p-3 bg-rose-50 rounded-xl border border-rose-200 flex justify-between font-bold text-rose-800 text-sm">
                     <span>Net Loss For The Period</span>
-                    <span>₹{Math.abs(liveNetProfit).toLocaleString('en-IN')}</span>
+                    <span>â‚¹{Math.abs(liveNetProfit).toLocaleString('en-IN')}</span>
                   </div>
                 )}
               </div>
 
               <div className="pt-3 border-t-2 border-slate-900 flex justify-between font-bold text-slate-900 text-sm">
                 <span>Total:</span>
-                <span>₹{(Math.max(totalIncome, totalExpenses) || 0).toLocaleString('en-IN')}</span>
+                <span>â‚¹{(Math.max(totalIncome, totalExpenses) || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
           </div>
@@ -964,11 +958,11 @@ export const AccountsView = () => {
             <div>
               <h2 className="text-base font-bold text-slate-900">Synchronized Balance Sheet</h2>
               <p className="text-xs text-slate-500">
-                Live net profit synced from P&L • As on {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+                Ledger balances â€¢ As on {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
               </p>
             </div>
             <span className="bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full border border-emerald-200">
-              Balanced: Total Assets = Total Liabilities + Equity
+              Values are calculated from ledger balances
             </span>
           </div>
 
@@ -988,15 +982,15 @@ export const AccountsView = () => {
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">Sundry Creditors (Vendors & Cloud Hosting)</span>
-                    <span className="font-semibold text-slate-800">₹{(sundryCreditors || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-slate-800">â‚¹{(groupBalance('Sundry Creditors')).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">GST Output Tax Payable</span>
-                    <span className="font-semibold text-slate-800">₹{(gstPayable || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-slate-800">â‚¹{(groupBalance('Duties & Taxes')).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between py-1 text-slate-500 font-semibold">
                     <span>Total Current Liabilities</span>
-                    <span className="font-bold text-slate-800">₹{(totalCurrentLiabilities || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-bold text-slate-800">â‚¹{(totalCurrentLiabilities || 0).toLocaleString('en-IN')}</span>
                   </div>
                 </div>
 
@@ -1007,20 +1001,20 @@ export const AccountsView = () => {
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">Share Capital / Partner Equity</span>
-                    <span className="font-semibold text-slate-800">₹{(baseShareCapital || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-slate-800">â‚¹{(capital).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-slate-100 bg-emerald-50/50 px-2 rounded-lg">
                     <span className="text-emerald-900 font-bold flex items-center space-x-1">
-                      <span>Live Current Period Net Profit (P&L Sync)</span>
+                      <span>Net Profit from Recorded Ledger Balances</span>
                     </span>
                     <span className="font-bold text-emerald-700">
-                      ₹{(liveNetProfit || 0).toLocaleString('en-IN')}
+                      â‚¹{(liveNetProfit || 0).toLocaleString('en-IN')}
                     </span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">General Reserves & Retained Surplus</span>
                     <span className="font-semibold text-slate-800">
-                      ₹{(retainedEarnings - liveNetProfit > 0 ? (retainedEarnings - liveNetProfit) : 0).toLocaleString('en-IN')}
+                      â‚¹{(0).toLocaleString('en-IN')}
                     </span>
                   </div>
                 </div>
@@ -1028,7 +1022,7 @@ export const AccountsView = () => {
 
               <div className="pt-4 border-t-2 border-slate-900 flex justify-between font-bold text-sm text-slate-900">
                 <span>Total Liabilities & Equity:</span>
-                <span>₹{(totalLiabilitiesAndEquity || 0).toLocaleString('en-IN')}</span>
+                <span>â‚¹{(totalLiabilitiesAndEquity || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
 
@@ -1047,7 +1041,7 @@ export const AccountsView = () => {
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">Software IP & Cloud Infrastructure Assets</span>
-                    <span className="font-semibold text-slate-800">₹{(fixedAssets || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-slate-800">â‚¹{(fixedAssets || 0).toLocaleString('en-IN')}</span>
                   </div>
                 </div>
 
@@ -1058,30 +1052,30 @@ export const AccountsView = () => {
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">HDFC Current Bank Account (Live)</span>
-                    <span className="font-semibold text-slate-800">₹{(bankBalance || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-slate-800">â‚¹{(bankBalance || 0).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">Cash-in-Hand (Petty Cash Live)</span>
-                    <span className="font-semibold text-slate-800">₹{(cashBalance || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-slate-800">â‚¹{(cashBalance || 0).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">Sundry Debtors (Client Invoices Receivable)</span>
-                    <span className="font-semibold text-rose-600">₹{(totalDebtors || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-rose-600">â‚¹{(totalDebtors || 0).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">AMC Maintenance Dues Receivable</span>
-                    <span className="font-semibold text-amber-600">₹{(totalAmcReceivables || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-amber-600">â‚¹{(totalAmcReceivables || 0).toLocaleString('en-IN')}</span>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100">
                     <span className="text-slate-600">Office Security Deposits & Advances</span>
-                    <span className="font-semibold text-slate-800">₹{(securityDeposits || 0).toLocaleString('en-IN')}</span>
+                    <span className="font-semibold text-slate-800">â‚¹{(currentAssets).toLocaleString('en-IN')}</span>
                   </div>
                 </div>
               </div>
 
               <div className="pt-4 border-t-2 border-slate-900 flex justify-between font-bold text-sm text-slate-900">
                 <span>Total Assets:</span>
-                <span>₹{(totalAssets || 0).toLocaleString('en-IN')}</span>
+                <span>â‚¹{(totalAssets || 0).toLocaleString('en-IN')}</span>
               </div>
             </div>
           </div>

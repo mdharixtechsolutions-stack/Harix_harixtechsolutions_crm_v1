@@ -9,7 +9,7 @@ const parseJson = (value, fallback) => {
   if (value && typeof value === 'object') return value;
   try { return JSON.parse(value); } catch { return fallback; }
 };
-const MAX_PUNCH_GPS_ACCURACY_METERS = 300;
+const MAX_PUNCH_GPS_ACCURACY_METERS = 55000;
 
 const indiaDate = (date = new Date()) => {
   const parts = new Intl.DateTimeFormat('en-CA', {

@@ -25,9 +25,11 @@ import {
 export const Masters = () => {
   const { 
     productMasters = [], 
+    enquiries = [],
+    tasks = [],
+    taskOptions = { clients: [] },
     softwareTypes = [],
     softwareGroups = [],
-    addSoftwareType,
     deleteSoftwareType,
     deleteSoftwareGroup,
     addProductMaster, 
@@ -36,6 +38,25 @@ export const Masters = () => {
   } = useApp();
 
   const safeProductMasters = Array.isArray(productMasters) ? productMasters : [];
+  const projectCategories = ['CRM', 'ERP', 'Website', 'Digital Marketing'];
+  const safeTasks = Array.isArray(tasks) ? tasks : [];
+  const projectClients = Array.isArray(taskOptions?.clients) ? taskOptions.clients : [];
+  const projectClientById = new Map(projectClients.map(client => [String(client.id), client]));
+  const generatedProjectNames = safeTasks.map(task => {
+    const clientId = String(task.relatedClientId || task.clientId || '');
+    const client = projectClientById.get(clientId);
+    const clientName = task.clientName || task.companyName || client?.companyName || '';
+    const activeProducts = Array.isArray(client?.activeProducts) ? client.activeProducts.filter(Boolean) : [];
+    return client?.projectName || task.projectName || task.project || (activeProducts.length ? activeProducts.join(', ') : clientName ? `${clientName} implementation` : '');
+  });
+  const projectNameOptions = [...new Map([
+    ...softwareTypes
+      .filter(type => String(type.groupName || '').trim().toLowerCase() !== 'project category')
+      .map(type => type.typeName),
+    ...safeProductMasters.map(product => product.productName),
+    ...(Array.isArray(enquiries) ? enquiries.flatMap(enquiry => [enquiry.projectName, enquiry.interestedProduct]) : []),
+    ...generatedProjectNames
+  ].map(name => String(name || '').trim()).filter(Boolean).map(name => [name.toLocaleLowerCase(), name])).values()];
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
@@ -92,10 +113,7 @@ export const Masters = () => {
   const [editingProduct, setEditingProduct] = useState(null);
   const [viewingProduct, setViewingProduct] = useState(null);
   const [showSoftwareTypeManager, setShowSoftwareTypeManager] = useState(false);
-  const [showAddSoftwareType, setShowAddSoftwareType] = useState(false);
-  const [newSoftwareGroup, setNewSoftwareGroup] = useState('');
-  const [newSoftwareType, setNewSoftwareType] = useState('');
-  const [savingSoftwareType, setSavingSoftwareType] = useState(false);
+  const [isCustomProjectName, setIsCustomProjectName] = useState(false);
 
   const [formState, setFormState] = useState({
     productCode: '',
@@ -114,6 +132,7 @@ export const Masters = () => {
       .map(product => Number(String(product.productCode || '').match(/^PRO-(\d+)$/i)?.[1]))
       .filter(Number.isFinite);
     setEditingProduct(null);
+    setIsCustomProjectName(false);
     setFormState({
       productCode: `PRO-${Math.max(100, ...productNumbers) + 1}`,
       productName: '',
@@ -130,6 +149,7 @@ export const Masters = () => {
 
   const handleOpenEdit = (prod) => {
     setEditingProduct(prod);
+    setIsCustomProjectName(false);
     setFormState({
       productCode: prod.productCode || '',
       productName: prod.productName || '',
@@ -174,19 +194,6 @@ export const Masters = () => {
     }
 
     setIsModalOpen(false);
-  };
-
-  const handleAddSoftwareType = async (event) => {
-    event.preventDefault();
-    if (!newSoftwareGroup.trim() || !newSoftwareType.trim()) return;
-    setSavingSoftwareType(true);
-    const savedType = await addSoftwareType({ groupName: newSoftwareGroup.trim(), typeName: newSoftwareType.trim() });
-    setSavingSoftwareType(false);
-    if (!savedType) return;
-    setFormState(previous => ({ ...previous, category: savedType.typeName, softwareGroup: savedType.groupName, softwareTypeId: savedType.id }));
-    setNewSoftwareGroup('');
-    setNewSoftwareType('');
-    setShowAddSoftwareType(false);
   };
 
   const handleDelete = async (id, name) => {
@@ -446,7 +453,7 @@ export const Masters = () => {
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Category / Software Type *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">Category *</label>
                   <select
                     value={formState.softwareTypeId}
                     onChange={(e) => {
@@ -456,39 +463,52 @@ export const Masters = () => {
                     required
                     className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white focus:border-[#1768bc] focus:ring-2 focus:ring-[#f39a0d]/20 outline-none"
                   >
-                    <option value="">Select a software type</option>
-                    {[...new Set(softwareTypes.map(type => type.groupName))].map(groupName => (
-                      <optgroup key={groupName} label={groupName}>
-                        {softwareTypes.filter(type => type.groupName === groupName).map(type => (
-                          <option key={type.id} value={type.id}>{type.typeName}</option>
-                        ))}
-                      </optgroup>
-                    ))}
+                    <option value="">Select a category</option>
+                    {editingProduct && formState.softwareTypeId && !softwareTypes.some(type => type.id === formState.softwareTypeId && type.groupName === 'Project Category') && (
+                      <option value={formState.softwareTypeId}>
+                        Current: {editingProduct.softwareGroup ? `${editingProduct.softwareGroup} / ` : ''}{editingProduct.category || editingProduct.softwareType}
+                      </option>
+                    )}
+                    {softwareTypes
+                      .filter(type => type.groupName === 'Project Category' && projectCategories.includes(type.typeName))
+                      .sort((a, b) => projectCategories.indexOf(a.typeName) - projectCategories.indexOf(b.typeName))
+                      .map(type => <option key={type.id} value={type.id}>{type.typeName}</option>)}
                   </select>
-                  <button type="button" onClick={() => setShowAddSoftwareType(show => !show)} className="mt-1 text-[11px] font-semibold text-[#1768bc] hover:text-[#f39a0d]">
-                    {showAddSoftwareType ? 'Cancel adding a type' : '+ Add software type'}
-                  </button>
-                  {showAddSoftwareType && (
-                    <div className="mt-2 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-3">
-                      <p className="font-semibold text-slate-700">New database software option</p>
-                      <input value={newSoftwareGroup} onChange={event => setNewSoftwareGroup(event.target.value)} required maxLength={128} placeholder="Group, e.g. ERP Software" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-[#1768bc]" />
-                      <input value={newSoftwareType} onChange={event => setNewSoftwareType(event.target.value)} required maxLength={128} placeholder="Software type, e.g. Dairy 360" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 outline-none focus:border-[#1768bc]" />
-                      <button type="button" onClick={handleAddSoftwareType} disabled={savingSoftwareType} className="rounded-lg bg-[#1768bc] px-3 py-2 text-xs font-semibold text-white hover:bg-[#12579f] disabled:opacity-60">{savingSoftwareType ? 'Saving…' : 'Save Type to Database'}</button>
-                    </div>
-                  )}
+                  <p className="mt-1 text-[11px] text-slate-500">Choose the project category; enter its specific project name below.</p>
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Product Name *</label>
-                <input
-                  type="text"
-                  value={formState.productName}
-                  onChange={(e) => setFormState({ ...formState, productName: e.target.value })}
-                  required
-                  placeholder="e.g. Textile Manufacturing ERP"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-300 focus:border-[#1768bc] focus:ring-2 focus:ring-[#f39a0d]/20 outline-none"
-                />
+                <label className="block font-semibold text-slate-700 mb-1">Project / Product Name *</label>
+                <select
+                  value={isCustomProjectName ? '__custom_project_name__' : formState.productName}
+                  onChange={event => {
+                    if (event.target.value === '__custom_project_name__') {
+                      setIsCustomProjectName(true);
+                      setFormState(previous => ({ ...previous, productName: '' }));
+                      return;
+                    }
+                    setIsCustomProjectName(false);
+                    setFormState(previous => ({ ...previous, productName: event.target.value }));
+                  }}
+                  required={!isCustomProjectName}
+                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 focus:border-[#1768bc] focus:ring-2 focus:ring-[#f39a0d]/20 outline-none"
+                >
+                  <option value="">Select a project name</option>
+                  {projectNameOptions.map(projectName => <option key={projectName} value={projectName}>{projectName}</option>)}
+                  <option value="__custom_project_name__">+ Add a new project name</option>
+                </select>
+                {isCustomProjectName && (
+                  <input
+                    type="text"
+                    value={formState.productName}
+                    onChange={event => setFormState(previous => ({ ...previous, productName: event.target.value }))}
+                    required
+                    autoFocus
+                    placeholder="Enter the new project name"
+                    className="mt-2 w-full rounded-lg border border-slate-300 px-3 py-2 outline-none focus:border-[#1768bc] focus:ring-2 focus:ring-[#f39a0d]/20"
+                  />
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-3">

@@ -5,16 +5,16 @@ export const initialCompanySettings = {
   phone: '+91 98400 12345',
   website: 'https://harixtech.com',
   address: 'No.22, 23, Nanjundapuram Main Rd, Ramanathapuram, Coimbatore, Tamil Nadu 641045',
-  gstin: '33AABCH1234F1Z5',
+  gstin: '',
   state: 'Tamil Nadu',
   stateCode: '33',
-  bankName: 'HDFC Bank Ltd',
-  accountNo: '50200088991122',
-  accountNumber: '50200088991122',
-  accountName: 'Harix Tech Solutions Private Limited',
-  ifscCode: 'HDFC0001234',
-  branch: 'OMR IT Corridor Branch, Chennai',
-  upiId: 'harixtech@hdfcbank',
+  bankName: '',
+  accountNo: '',
+  accountNumber: '',
+  accountName: '',
+  ifscCode: '',
+  branch: '',
+  upiId: '',
   currencySymbol: '₹',
   invoicePrefix: 'HTS-INV-',
   quotePrefix: 'HTS-QT-',
@@ -25,25 +25,20 @@ export const initialCompanySettings = {
 5. Intellectual Property: Source code and bespoke configuration will be licensed to the client upon full milestone settlement.`,
   invoiceTerms: `1. Payment Due: Remittance due within 15 calendar days from the invoice date.
 2. Mode of Payment: Direct NEFT / RTGS transfer or corporate IMPS / UPI to our official company HDFC Bank account.
-3. Bank Remittance Details:
-   - Account Name: Harix Tech Solutions Private Limited
-   - Bank Name: HDFC Bank Ltd
-   - Current Account No: 50200088991122
-   - IFSC Code: HDFC0001234 (Branch: OMR IT Corridor, Chennai)
-   - Corporate UPI ID: harixtech@hdfcbank
-4. Statutory Note: Subject to Chennai jurisdiction. 18% p.a. interest applicable on dues past 30 days.`,
+3. Bank remittance details will be provided on the invoice after company payment settings are configured.
+4. Statutory terms are subject to the signed agreement and applicable law.`,
   emailNotifications: true,
   whatsappNotifications: true,
   smsNotifications: false,
   // Meta (Facebook/Instagram) & WhatsApp Cloud API Integration Settings
-  whatsappAccessToken: 'EAAOx...whatsapp_cloud_bearer_token_secure',
-  whatsappPhoneNumberId: '109840123456789',
-  whatsappBusinessAccountId: '784012345678901',
-  whatsappSenderNumber: '+91 98400 12345',
-  metaWebhookVerifyToken: 'harix_crm_meta_leadgen_secure_2026',
-  metaWebhookUrl: 'https://harixtech.com/api/meta-webhook',
-  metaAppId: '4597873111502',
-  metaPageId: '108401234567',
+  whatsappAccessToken: '',
+  whatsappPhoneNumberId: '',
+  whatsappBusinessAccountId: '',
+  whatsappSenderNumber: '',
+  metaWebhookVerifyToken: '',
+  metaWebhookUrl: '',
+  metaAppId: '',
+  metaPageId: '',
   metaAutoSyncLeads: true,
 };
 
@@ -105,7 +100,7 @@ export const initialEmployees = [
     department: 'Management',
     designation: 'Managing Director',
     role: 'Superadmin (MD)',
-    shiftStart: '09:00 AM',
+    shiftStart: '09:30 AM',
     shiftEnd: '06:00 PM',
     joinDate: '2021-01-15',
     basicSalary: 120000,
@@ -127,7 +122,7 @@ export const initialEmployees = [
     role: 'Tech',
     username: 'rajesh.dev',
     shiftStart: '09:30 AM',
-    shiftEnd: '06:30 PM',
+    shiftEnd: '06:00 PM',
     joinDate: '2021-06-01',
     basicSalary: 85000,
     hra: 20000,
@@ -148,7 +143,7 @@ export const initialEmployees = [
     role: 'Tech',
     username: 'priya.dev',
     shiftStart: '09:30 AM',
-    shiftEnd: '06:30 PM',
+    shiftEnd: '06:00 PM',
     joinDate: '2022-03-10',
     basicSalary: 65000,
     hra: 15000,
@@ -169,7 +164,7 @@ export const initialEmployees = [
     role: 'Sales',
     username: 'anand.sales',
     shiftStart: '10:00 AM',
-    shiftEnd: '07:00 PM',
+    shiftEnd: '06:00 PM',
     joinDate: '2022-08-01',
     basicSalary: 55000,
     hra: 12000,
@@ -190,7 +185,7 @@ export const initialEmployees = [
     role: 'HR',
     username: 'divya.hr',
     shiftStart: '09:30 AM',
-    shiftEnd: '06:30 PM',
+    shiftEnd: '06:00 PM',
     joinDate: '2023-02-15',
     basicSalary: 50000,
     hra: 12000,
@@ -426,335 +421,13 @@ export const initialCustomers = [
   }
 ];
 
-export const initialLedgers = [
-  {
-    id: 'led-101',
-    name: 'Cash in Hand (Petty Cash)',
-    group: 'Cash-in-hand',
-    openingBalance: 125000,
-    openingType: 'Dr',
-    currentBalance: 125000,
-    contactPerson: 'Divya N',
-    phone: '+91 98765 00005',
-    email: 'accounts@harixtech.com'
-  },
-  {
-    id: 'led-102',
-    name: 'HDFC Bank Current A/c (50200088991122)',
-    group: 'Bank Accounts',
-    openingBalance: 2450000,
-    openingType: 'Dr',
-    currentBalance: 2450000,
-    contactPerson: 'Branch Manager',
-    phone: '044-24558899',
-    email: 'hdfc@harixtech.com'
-  },
-  {
-    id: 'led-103',
-    name: 'Software License & Implementation Sales',
-    group: 'Direct Income',
-    openingBalance: 3850000,
-    openingType: 'Cr',
-    currentBalance: 3850000,
-    contactPerson: 'Sales Team',
-    phone: '+91 98765 00004'
-  },
-  {
-    id: 'led-104',
-    name: 'AMC & Annual Maintenance Revenue',
-    group: 'Direct Income',
-    openingBalance: 820000,
-    openingType: 'Cr',
-    currentBalance: 820000,
-    contactPerson: 'AMC Desk'
-  },
-  {
-    id: 'led-105',
-    name: 'Employee Salaries & Wages',
-    group: 'Indirect Expense',
-    openingBalance: 1650000,
-    openingType: 'Dr',
-    currentBalance: 1650000,
-    contactPerson: 'HR Manager'
-  },
-  {
-    id: 'led-106',
-    name: 'AWS Cloud & Infrastructure Hosting',
-    group: 'Indirect Expense',
-    openingBalance: 240000,
-    openingType: 'Dr',
-    currentBalance: 240000,
-    contactPerson: 'DevOps Lead'
-  },
-  {
-    id: 'led-107',
-    name: 'Office Rent & Electricity',
-    group: 'Indirect Expense',
-    openingBalance: 180000,
-    openingType: 'Dr',
-    currentBalance: 180000
-  },
-  {
-    id: 'led-108',
-    name: 'Paramount Textile Mills (Debtor)',
-    group: 'Sundry Debtors',
-    openingBalance: 150000,
-    openingType: 'Dr',
-    currentBalance: 150000,
-    contactPerson: 'Arjun Swaminathan',
-    phone: '+91 94432 11223'
-  },
-  {
-    id: 'led-109',
-    name: 'Citycare Poly Clinics (Debtor)',
-    group: 'Sundry Debtors',
-    openingBalance: 80000,
-    openingType: 'Dr',
-    currentBalance: 80000,
-    contactPerson: 'Dr. Vasanth',
-    phone: '+91 98410 77665'
-  },
-  {
-    id: 'led-110',
-    name: 'CloudScale Infra Solutions (Vendor)',
-    group: 'Sundry Creditors',
-    openingBalance: 65000,
-    openingType: 'Cr',
-    currentBalance: 65000,
-    contactPerson: 'Satish Rao',
-    phone: '+91 99887 76655'
-  },
-  {
-    id: 'led-111',
-    name: 'Office Computers & IT Hardware',
-    group: 'Fixed Assets',
-    openingBalance: 1450000,
-    openingType: 'Dr',
-    currentBalance: 1450000
-  },
-  {
-    id: 'led-112',
-    name: 'Shareholders Capital Account',
-    group: 'Capital Account',
-    openingBalance: 3500000,
-    openingType: 'Cr',
-    currentBalance: 3500000
-  }
-];
+export const initialLedgers = [];
 
-export const initialVouchers = [
-  {
-    id: 'vch-101',
-    voucherNo: 'VCH-1001',
-    voucherType: 'Receipt',
-    date: '2026-08-01',
-    debitLedgerId: 'led-102',
-    debitLedgerName: 'HDFC Bank Current A/c (50200088991122)',
-    creditLedgerId: 'led-108',
-    creditLedgerName: 'Paramount Textile Mills (Debtor)',
-    partyName: 'Paramount Textile Mills',
-    ledgerName: 'HDFC Bank Current A/c',
-    debitAmount: 150000,
-    creditAmount: 0,
-    amount: 150000,
-    referenceNo: 'NEFT-889922',
-    chequeNo: '',
-    narration: 'Advance milestone payment for Textile ERP deployment sprint 2',
-    createdBy: 'Divya N'
-  },
-  {
-    id: 'vch-102',
-    voucherNo: 'VCH-1002',
-    voucherType: 'Payment',
-    date: '2026-08-05',
-    debitLedgerId: 'led-105',
-    debitLedgerName: 'Employee Salaries & Wages',
-    creditLedgerId: 'led-102',
-    creditLedgerName: 'HDFC Bank Current A/c (50200088991122)',
-    partyName: 'Employee Salaries & Wages',
-    ledgerName: 'HDFC Bank Current A/c',
-    debitAmount: 0,
-    creditAmount: 375000,
-    amount: 375000,
-    referenceNo: 'SAL-JUL-2026',
-    chequeNo: '',
-    narration: 'Monthly payroll disbursal for engineering and sales teams',
-    createdBy: 'Divya N'
-  },
-  {
-    id: 'vch-103',
-    voucherNo: 'VCH-1003',
-    voucherType: 'Payment',
-    date: '2026-08-10',
-    debitLedgerId: 'led-106',
-    debitLedgerName: 'AWS Cloud & Infrastructure Hosting',
-    creditLedgerId: 'led-102',
-    creditLedgerName: 'HDFC Bank Current A/c (50200088991122)',
-    partyName: 'AWS Cloud Hosting',
-    ledgerName: 'HDFC Bank Current A/c',
-    debitAmount: 0,
-    creditAmount: 38000,
-    amount: 38000,
-    referenceNo: 'AWS-INV-7711',
-    chequeNo: '',
-    narration: 'AWS Mumbai Region Cloud Hosting bill for July 2026',
-    createdBy: 'Hariharan S'
-  },
-  {
-    id: 'vch-104',
-    voucherNo: 'VCH-1004',
-    voucherType: 'Receipt',
-    date: '2026-08-15',
-    debitLedgerId: 'led-102',
-    debitLedgerName: 'HDFC Bank Current A/c (50200088991122)',
-    creditLedgerId: 'led-104',
-    creditLedgerName: 'AMC & Annual Maintenance Revenue',
-    partyName: 'Moorthy Sweets & Bakery',
-    ledgerName: 'HDFC Bank Current A/c',
-    debitAmount: 65000,
-    creditAmount: 0,
-    amount: 65000,
-    referenceNo: 'UPI-77441199',
-    chequeNo: '',
-    narration: 'Annual AMC Renewal fee received from Moorthy Sweets',
-    createdBy: 'Divya N'
-  },
-  {
-    id: 'vch-105',
-    voucherNo: 'VCH-1005',
-    voucherType: 'Journal',
-    date: '2026-08-18',
-    debitLedgerId: 'led-107',
-    debitLedgerName: 'Office Rent & Electricity',
-    creditLedgerId: 'led-110',
-    creditLedgerName: 'CloudScale Infra Solutions (Vendor)',
-    partyName: 'CloudScale Infra Solutions',
-    ledgerName: 'Office Rent & Electricity',
-    debitAmount: 25000,
-    creditAmount: 25000,
-    amount: 25000,
-    referenceNo: 'JRN-ADJ-01',
-    chequeNo: '',
-    narration: 'Adjustment journal voucher for IT park shared facility expenses',
-    createdBy: 'Divya N'
-  }
-];
+export const initialVouchers = [];
 
-export const initialQuotations = [
-  {
-    id: 'qt-101',
-    quoteNo: 'QTE-2026-001',
-    date: '2026-08-15',
-    validUntil: '2026-09-15',
-    enquiryNo: 'ENQ-1003',
-    companyName: 'Nova Supermarket Chain',
-    clientName: 'Suresh Babu',
-    phone: '+91 98843 45678',
-    email: 'suresh@novaretail.in',
-    items: [
-      { id: '1', description: 'Harix Retail 360 POS License (8 Counters)', qty: 8, rate: 18000, amount: 144000 },
-      { id: '2', description: 'Thermal Printer & Barcode Scanner Integration Module', qty: 1, rate: 25000, amount: 25000 },
-      { id: '3', description: 'Cloud Backup & Central Dashboard Setup', qty: 1, rate: 15000, amount: 15000 },
-    ],
-    subtotal: 184000,
-    taxRate: 18,
-    taxAmount: 33120,
-    totalAmount: 217120,
-    notes: 'Includes 1 year complimentary Silver AMC support and staff training.',
-    paymentTerms: '50% Advance, 40% on Installation, 10% on Go-Live',
-    status: 'Sent'
-  },
-  {
-    id: 'qt-102',
-    quoteNo: 'QTE-2026-002',
-    date: '2026-08-16',
-    validUntil: '2026-09-16',
-    enquiryNo: 'ENQ-1002',
-    companyName: 'Zenith Logistics Hub',
-    clientName: 'Meenakshi Sundaram',
-    phone: '+91 97902 34567',
-    email: 'meena@zenithlogistics.com',
-    items: [
-      { id: '1', description: 'Fleet & Dispatch 360 Enterprise License', qty: 1, rate: 220000, amount: 220000 },
-      { id: '2', description: 'Driver Mobile App (Android/iOS) Setup', qty: 1, rate: 60000, amount: 60000 },
-      { id: '3', description: 'GPS Gateway & Fastag Toll API Integration', qty: 1, rate: 40000, amount: 40000 },
-    ],
-    subtotal: 320000,
-    taxRate: 18,
-    taxAmount: 57600,
-    totalAmount: 377600,
-    notes: 'Quotation valid for 30 calendar days.',
-    paymentTerms: '40% Advance, 60% on UAT signoff',
-    status: 'Draft'
-  }
-];
+export const initialQuotations = [];
 
-export const initialInvoices = [
-  {
-    id: 'inv-101',
-    invoiceNo: 'INV-2026-001',
-    date: '2026-08-01',
-    dueDate: '2026-08-20',
-    companyName: 'Paramount Textile Mills',
-    clientName: 'Arjun Swaminathan',
-    phone: '+91 94432 11223',
-    email: 'arjun@paramounttextile.com',
-    gstin: '33AABCP8821K1Z2',
-    items: [
-      { id: '1', description: 'Textile Manufacturing ERP Milestone 2 Delivery', qty: 1, rate: 300000, amount: 300000 },
-      { id: '2', description: 'GST Implementation & Custom Barcoding', qty: 1, rate: 50000, amount: 50000 }
-    ],
-    subtotal: 350000,
-    taxRate: 18,
-    taxAmount: 63000,
-    totalAmount: 413000,
-    paidAmount: 263000,
-    dueAmount: 150000,
-    status: 'Partially Paid'
-  },
-  {
-    id: 'inv-102',
-    invoiceNo: 'INV-2026-002',
-    date: '2026-08-05',
-    dueDate: '2026-08-25',
-    companyName: 'Citycare Poly Clinics',
-    clientName: 'Dr. Vasanth Kumar',
-    phone: '+91 98410 77665',
-    email: 'vasanth@citycareclinics.in',
-    gstin: '33AABCC5544J1Z8',
-    items: [
-      { id: '1', description: 'Hospital 360 Pharmacy & Lab Module Upgrade', qty: 1, rate: 120000, amount: 120000 }
-    ],
-    subtotal: 120000,
-    taxRate: 18,
-    taxAmount: 21600,
-    totalAmount: 141600,
-    paidAmount: 61600,
-    dueAmount: 80000,
-    status: 'Partially Paid'
-  },
-  {
-    id: 'inv-103',
-    invoiceNo: 'INV-2026-003',
-    date: '2026-08-10',
-    dueDate: '2026-08-30',
-    companyName: 'BlueSky Logistics Pvt Ltd',
-    clientName: 'Ramesh Patel',
-    phone: '+91 98220 99001',
-    email: 'ramesh@blueskylogistics.in',
-    gstin: '33AABCB1100F1Z9',
-    items: [
-      { id: '1', description: 'Fleet Tracking GPS Server Integration & AMC', qty: 1, rate: 80000, amount: 80000 }
-    ],
-    subtotal: 80000,
-    taxRate: 18,
-    taxAmount: 14400,
-    totalAmount: 94400,
-    paidAmount: 0,
-    dueAmount: 94400,
-    status: 'Unpaid'
-  }
-];
+export const initialInvoices = [];
 
 export const initialTasks = [
   {
@@ -827,40 +500,9 @@ export const initialTasks = [
   }
 ];
 
-export const initialAttendanceRecords = [
-  { id: 'att-1', employeeId: 'emp-101', date: '2026-08-23', clockIn: '08:55 AM', clockOut: '', status: 'Present', workHours: 8.5 },
-  { id: 'att-2', employeeId: 'emp-102', date: '2026-08-23', clockIn: '09:20 AM', clockOut: '', status: 'Present', workHours: 8.0 },
-  { id: 'att-3', employeeId: 'emp-103', date: '2026-08-23', clockIn: '09:28 AM', clockOut: '', status: 'Present', workHours: 8.0 },
-  { id: 'att-4', employeeId: 'emp-104', date: '2026-08-23', clockIn: '09:50 AM', clockOut: '', status: 'Present', workHours: 7.5 },
-  { id: 'att-5', employeeId: 'emp-105', date: '2026-08-23', clockIn: '09:15 AM', clockOut: '', status: 'Present', workHours: 8.0 },
-];
+export const initialAttendanceRecords = [];
 
-export const initialFollowUps = [
-  {
-    id: 'fup-1',
-    enquiryNo: 'ENQ-2026-001',
-    companyName: 'Apex Healthcare Ltd',
-    clientName: 'Karthik Ramanathan',
-    phone: '+91 98401 23456',
-    date: '2026-08-24',
-    time: '11:00 AM',
-    mode: 'Online Demo',
-    status: 'Pending',
-    remarks: 'Demonstrate OPD billing and Pharmacy batch expiry modules.'
-  },
-  {
-    id: 'fup-2',
-    enquiryNo: 'ENQ-2026-003',
-    companyName: 'Nova Supermarket Chain',
-    clientName: 'Suresh Babu',
-    phone: '+91 98843 45678',
-    date: '2026-08-25',
-    time: '03:30 PM',
-    mode: 'Phone Call',
-    status: 'Pending',
-    remarks: 'Follow up regarding quotation HTS-QT-2026-001 discount approval.'
-  }
-];
+export const initialFollowUps = [];
 
 export const initialProductMasters = [];
 

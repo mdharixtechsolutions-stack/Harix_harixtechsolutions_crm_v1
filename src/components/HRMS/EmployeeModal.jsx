@@ -96,11 +96,13 @@ export const EmployeeModal = ({ isOpen, onClose, employee }) => {
     department: 'Engineering',
     role: 'Tech',
     dateOfJoining: new Date().toISOString().split('T')[0],
-    basicSalary: '45000',
+    basicSalary: '',
+    incentives: '0',
+    deductions: '0',
     username: '',
     password: '',
-    loginFromTime: '09:00',
-    loginToTime: '19:00',
+    loginFromTime: '09:30',
+    loginToTime: '18:00',
     permissions: defaultScreensForRole('Tech'),
     status: 'Active'
   });
@@ -119,11 +121,13 @@ export const EmployeeModal = ({ isOpen, onClose, employee }) => {
         department: employee.department || 'Engineering',
         role: employee.role || 'Tech',
         dateOfJoining: employee.joinDate || employee.dateOfJoining || new Date().toISOString().split('T')[0],
-        basicSalary: (employee.basicSalary || employee.salary || 45000).toString(),
+        basicSalary: String(employee.basicSalary ?? employee.salary ?? ''),
+        incentives: String(employee.incentives ?? 0),
+        deductions: String(employee.deductions ?? 0),
         username: employee.username || `${employee.name?.toLowerCase().split(' ')[0] || 'staff'}.user`,
         password: '',
-        loginFromTime: employee.loginFromTime || employee.shiftStart?.replace(/[^0-9:]/g, '') || '09:00',
-        loginToTime: employee.loginToTime || employee.shiftEnd?.replace(/[^0-9:]/g, '') || '19:00',
+        loginFromTime: employee.loginFromTime || employee.shiftStart?.replace(/[^0-9:]/g, '') || '09:30',
+        loginToTime: employee.loginToTime || employee.shiftEnd?.replace(/[^0-9:]/g, '') || '18:00',
         permissions: employeePermissions,
         status: employee.status || 'Active'
       });
@@ -140,11 +144,13 @@ export const EmployeeModal = ({ isOpen, onClose, employee }) => {
         department: 'Engineering',
         role: 'Tech',
         dateOfJoining: new Date().toISOString().split('T')[0],
-        basicSalary: '45000',
+        basicSalary: '',
+        incentives: '0',
+        deductions: '0',
         username: '',
         password: '',
-        loginFromTime: '09:00',
-        loginToTime: '19:00',
+        loginFromTime: '09:30',
+        loginToTime: '18:00',
         permissions: defaultScreensForRole('Tech'),
         status: 'Active'
       });
@@ -259,9 +265,11 @@ export const EmployeeModal = ({ isOpen, onClose, employee }) => {
       empCode: formData.staffId,
       employeeId: formData.staffId,
       shiftStart: formData.loginFromTime || '09:30',
-      shiftEnd: formData.loginToTime || '18:30',
+      shiftEnd: formData.loginToTime || '18:00',
       basicSalary: Number(formData.basicSalary) || 0,
       salary: Number(formData.basicSalary) || 0,
+      incentives: Number(formData.incentives) || 0,
+      deductions: Number(formData.deductions) || 0,
       role: formData.role
     };
 
@@ -432,7 +440,7 @@ export const EmployeeModal = ({ isOpen, onClose, employee }) => {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
               <div>
                 <label className="block font-semibold text-slate-700 mb-1">Department</label>
                 <select
@@ -490,14 +498,24 @@ export const EmployeeModal = ({ isOpen, onClose, employee }) => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Salary (â‚¹/mo)</label>
+                <label className="block font-semibold text-slate-700 mb-1">Monthly Basic Salary</label>
                 <input
                   type="number"
+                  min="0"
+                  required
                   value={formData.basicSalary}
                   onChange={(e) => setFormData({ ...formData, basicSalary: e.target.value })}
-                  placeholder="55000"
+                  placeholder="Enter monthly salary"
                   className="w-full px-2.5 py-2 rounded-xl border border-slate-300 font-bold text-slate-900 outline-none text-xs"
                 />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Monthly Incentives</label>
+                <input type="number" min="0" value={formData.incentives} onChange={e => setFormData({ ...formData, incentives: e.target.value })} className="w-full px-2.5 py-2 rounded-xl border border-slate-300 outline-none text-xs" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">Monthly Other Deductions</label>
+                <input type="number" min="0" value={formData.deductions} onChange={e => setFormData({ ...formData, deductions: e.target.value })} className="w-full px-2.5 py-2 rounded-xl border border-slate-300 outline-none text-xs" />
               </div>
             </div>
           </div>

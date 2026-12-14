@@ -10,8 +10,7 @@ import {
   Clock3,
   FolderKanban,
   ListChecks,
-  Search,
-  Target
+  Search
 } from 'lucide-react';
 
 const localDateInput = () => {
@@ -144,7 +143,6 @@ export const ProjectManagementDashboard = () => {
           <p className="mt-1 text-sm text-slate-500">Client projects and milestone progress are calculated from saved Technical Tasks.</p>
         </div>
         <div className="flex items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3">
-          <Target className="h-5 w-5 text-blue-700" />
           <div>
             <p className="text-[10px] font-bold uppercase tracking-wide text-blue-700">Portfolio Progress</p>
             <p className="font-mono text-lg font-bold text-slate-900">{portfolioProgress}%</p>
